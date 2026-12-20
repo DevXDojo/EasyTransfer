@@ -13,6 +13,8 @@ EasyTransfer 是一款免费、匿名、加密且易于使用的 E2EE 文件传�
 
 本项目使用 WebRTC 和 Vue.js 构建。
 
+空文件会被跳过。旧版传输协议的单文件上限为 4080 MiB。
+
 ## 使用方法
 
 1. 在需要传输文件的两台设备上访问 [EasyTransfer](https://file.ch3nyang.top/)。

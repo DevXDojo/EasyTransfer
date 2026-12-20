@@ -10,7 +10,10 @@ on:
   workflow_dispatch:
 
 jobs:
+  checks:
+    uses: ./.github/workflows/check.yml
   build-and-deploy:
+    needs: checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -19,12 +22,14 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: latest
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
 
       - name: Install dependencies
         run: |
           cd client
-          npm install
+          npm ci
 
       - name: Build project
         env:

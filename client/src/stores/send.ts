@@ -14,14 +14,6 @@ export const useSendStore = defineStore('send', () => {
   const uploadFileItems: Ref<ItemDisplayProps[]> = ref([])
   const sentFiles = new Map<string, SentFileInfo>()
   let chunkQueue: (ArrayBuffer | Uint8Array | string)[] = []
-  let currentSendingFileNo = -1
-
-  // File state variables
-  let currentFileType = ''
-  const currentFileName: Ref<string> = ref('Drop file here or click to upload')
-  const currentFileSize: Ref<number> = ref(0)
-  let fileReader: FileReader | null = null
-
   // UI state management functions
   function addUploadFileItem(
     url: string,
@@ -69,9 +61,6 @@ export const useSendStore = defineStore('send', () => {
       if (typeof message.data === 'string') {
         const retryData = FileProtocol.parseRetryData(message.data)
         if (retryData) {
-          console.log(
-            `[INFO] Received retry request for file: ${retryData.fileName}`,
-          )
           resendMissingChunks(retryData)
         }
       } else {
@@ -82,19 +71,15 @@ export const useSendStore = defineStore('send', () => {
 
   // Resend missing chunks
   async function resendMissingChunks(retryData: RetryData) {
-    const { fileId, fileName, missingChunks } = retryData
+    const { fileId, missingChunks } = retryData
 
     // Find sent file information
     const sentFileInfo = sentFiles.get(fileId)
 
     if (!sentFileInfo) {
-      console.error(`[ERR] Cannot find sent file info for: ${fileName}`)
+      console.error('Transfer unavailable')
       return
     }
-
-    console.log(
-      `[INFO] Resending ${missingChunks.length} missing chunks for file: ${fileName}`,
-    )
 
     // Resend missing chunks
     for (const chunkIdx of missingChunks) {
@@ -110,7 +95,6 @@ export const useSendStore = defineStore('send', () => {
             chunkData,
           )
           await sendData(encodedChunk)
-          console.log(`[INFO] Resent chunk ${chunkIdx} for file: ${fileName}`)
         }
 
         fileReader.readAsArrayBuffer(slice)
@@ -133,7 +117,7 @@ export const useSendStore = defineStore('send', () => {
       sendChannel = sendChannels.value[0]
     } else {
       const sendChannelIdx = Math.floor(
-        Math.random() * sendChannels.value.length,
+        Math.random() * connectStore.channelLimit,
       )
       sendChannel = sendChannels.value[sendChannelIdx]
     }
@@ -154,143 +138,52 @@ export const useSendStore = defineStore('send', () => {
 
   // Main file sending function
   async function sendFiles(files: File[], type: string) {
-    const fileNum = files.length
-
-    if (fileNum === 0) {
-      console.error(`[ERR] No file selected`)
-      return
-    }
-
-    // First send metadata for all files and collect file IDs
-    const fileIds: string[] = []
-    for (let i = 0; i < fileNum; i++) {
-      if (checkSendFileAvailability(files[i].size)) {
-        const fileId = await sendFileMeta(files[i], type)
-        fileIds.push(fileId)
+    for (const file of files) {
+      if (!checkSendFileAvailability(file.size)) continue
+      const fileId = Array.from(
+        window.crypto.getRandomValues(new Uint8Array(16)),
+        n => n.toString(16).padStart(2, '0'),
+      ).join('')
+      const arrayIndex = uploadFileItems.value.length
+      addUploadFileItem('', file.name, file.size, 0, type)
+      const slices = FileChunkManager.sliceFile(file)
+      sentFiles.set(fileId, { file, type, slices, arrayIndex })
+      await sendMeta(type, file.name, file.size, fileId)
+      let progress = 0
+      for (const [idx, slice] of slices.entries()) {
+        const bytes = await slice.arrayBuffer()
+        await sendData(FileProtocol.encodeFileChunk(fileId, idx, bytes))
+        progress += bytes.byteLength
+        await updateFileItemAttirbute(arrayIndex, 'progress', progress)
       }
+      await updateFileItemAttirbute(
+        arrayIndex,
+        'url',
+        URL.createObjectURL(file),
+      )
+      await updateFileItemAttirbute(arrayIndex, 'success', true)
     }
+  }
 
-    // Then send file content
-    for (let i = 0; i < fileNum; i++) {
-      if (checkSendFileAvailability(files[i].size) && fileIds[i]) {
-        await sendFileContent(files[i], type, fileIds[i])
-      }
+  // Enqueue a whole legacy header before yielding to another transfer.
+  function sendMeta(type: string, name: string, size: number, id: string) {
+    for (const [key, value] of [
+      ['t', type],
+      ['n', name],
+      ['s', String(size)],
+      ['i', id],
+    ]) {
+      chunkQueue.push(FileProtocol.encodeMetaMessage(key, value))
     }
-  }
-
-  // Send file metadata
-  async function sendFileMeta(file: File, type: string): Promise<string> {
-    // Generate file unique identifier
-    const fileId = FileChunkManager.generateFileId(file.name, file.size)
-
-    await sendData(FileProtocol.encodeMetaMessage('t', type), true)
-    await sendData(FileProtocol.encodeMetaMessage('n', file.name), true)
-    await sendData(
-      FileProtocol.encodeMetaMessage('s', file.size.toString()),
-      true,
-    )
-    await sendData(FileProtocol.encodeMetaMessage('i', fileId), true)
-
-    addUploadFileItem('javascript:void(0)', file.name, file.size, 0, type)
-
-    return fileId
-  }
-
-  // Send file content
-  async function sendFileContent(file: File, type: string, fileId: string) {
-    currentSendingFileNo++
-
-    currentFileType = type
-    currentFileName.value = file.name
-    currentFileSize.value = file.size
-
-    console.log(
-      `[INFO] Sending file ${currentFileType} | ${currentFileName.value} | ${currentFileSize.value} | ID: ${fileId}`,
-    )
-
-    await addFileReader()
-
-    const slices = FileChunkManager.sliceFile(file)
-
-    // Save file information for retry
-    sentFiles.set(fileId, {
-      file,
-      type,
-      slices,
-      arrayIndex: currentSendingFileNo,
-    })
-
-    await sendSlices(slices, file, fileId)
-  }
-
-  // Send file slices
-  async function sendSlices(slices: Blob[], file: File, fileId: string) {
-    let currentOffset = 0 // Use separate offset counter for each file
-
-    const promises = slices.map((slice, idx) => {
-      return new Promise<void>((resolve, reject) => {
-        const fileReader = new FileReader()
-
-        fileReader.onload = async e => {
-          const chunkData = e.target?.result as ArrayBuffer
-          const encodedChunk = FileProtocol.encodeFileChunk(
-            fileId,
-            idx,
-            chunkData,
-          )
-
-          await sendData(encodedChunk)
-          currentOffset += chunkData.byteLength
-
-          if (currentOffset < file.size) {
-            await updateFileItemAttirbute(
-              currentSendingFileNo,
-              'progress',
-              currentOffset,
-            )
-          } else {
-            await updateFileItemAttirbute(
-              currentSendingFileNo,
-              'progress',
-              file.size,
-            )
-            await updateFileItemAttirbute(
-              currentSendingFileNo,
-              'url',
-              URL.createObjectURL(file),
-            )
-            await updateFileItemAttirbute(currentSendingFileNo, 'success', true)
-          }
-
-          resolve()
-        }
-
-        fileReader.onerror = error => {
-          reject(error)
-        }
-
-        fileReader.readAsArrayBuffer(slice)
-      })
-    })
-
-    await Promise.all(promises)
-  }
-
-  // File reader initialization
-  async function addFileReader() {
-    fileReader = new FileReader()
-
-    fileReader.addEventListener('error', error => {
-      console.error(`[ERR] Error reading file: ${error}`)
-    })
-
-    fileReader.addEventListener('abort', event => {
-      console.log(`[INFO] File reading aborted: ${event}`)
-    })
+    return processQueue(true)
   }
 
   // File sending availability check
   function checkSendFileAvailability(size: number): boolean {
+    if (FileChunkManager.calculateExpectedChunks(size) > 65536) {
+      window.alert('This version supports files up to 4080 MiB.')
+      return false
+    }
     if (size === 0) {
       console.error(`[ERR] File is empty`)
       return false
@@ -312,31 +205,17 @@ export const useSendStore = defineStore('send', () => {
   async function sendTextContent(text: string) {
     if (!checkSendTextAvailability(text)) return
 
-    // Generate text unique identifier
-    const textId = FileChunkManager.generateFileId(text, text.length)
-
-    await sendData(
-      FileProtocol.encodeMetaMessage('t', 'TRANSFER_TYPE_TEXT'),
-      true,
-    )
-    await sendData(FileProtocol.encodeMetaMessage('n', text), true)
-    await sendData(
-      FileProtocol.encodeMetaMessage('s', text.length.toString()),
-      true,
-    )
-    await sendData(FileProtocol.encodeMetaMessage('i', textId), true)
-
-    addUploadFileItem(
-      'javascript:void(0)',
+    const index = uploadFileItems.value.length
+    addUploadFileItem('', text, text.length, text.length, 'TRANSFER_TYPE_TEXT')
+    await sendMeta(
+      'TRANSFER_TYPE_TEXT',
       text,
       text.length,
-      text.length,
-      'TRANSFER_TYPE_TEXT',
+      Array.from(window.crypto.getRandomValues(new Uint8Array(16)), n =>
+        n.toString(16).padStart(2, '0'),
+      ).join(''),
     )
-
-    currentSendingFileNo++
-
-    updateFileItemAttirbute(currentSendingFileNo, 'success', true)
+    await updateFileItemAttirbute(index, 'success', true)
   }
 
   function checkSendTextAvailability(text: string): boolean {

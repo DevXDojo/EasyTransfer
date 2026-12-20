@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.4.4] - 2026-12-20
+
+### Fixed
+
+- Preserve file identity across empty inputs. Reject overflowing chunk indices.
+- Keep ICE overrides and channel preferences local. Stop logging transfer metadata.
+- Gate deployment on tests, type checking, lint, formatting and builds.
+
 ## [3.4.2] - 2026-01-03
 
 ### Changed

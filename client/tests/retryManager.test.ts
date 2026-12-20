@@ -5,7 +5,9 @@ import type { FileReceiveState, RetryData } from '@/types/fileTransfer'
 
 describe('RetryManager', () => {
   let activeFiles: Map<string, FileReceiveState>
-  let sendRetryRequestMock: ReturnType<typeof vi.fn>
+  let sendRetryRequestMock: ReturnType<
+    typeof vi.fn<(request: RetryData) => void>
+  >
   let retryManager: RetryManager
 
   beforeEach(() => {

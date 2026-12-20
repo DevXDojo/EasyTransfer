@@ -258,6 +258,8 @@ describe('WebRTC Connection Workflow', () => {
       await new Promise(resolve => setTimeout(resolve, 10))
 
       expect(store.targetId).toBe('TARGET123')
+      expect(store.peerConnection.close).not.toHaveBeenCalled()
+      expect(store.sendChannels).toHaveLength(10)
       expect(store.isConnecting).toBe(true)
       expect(store.peerConnection!.setRemoteDescription).toHaveBeenCalled()
       expect(store.peerConnection!.createAnswer).toHaveBeenCalled()
@@ -436,7 +438,9 @@ describe('WebRTC Connection Workflow', () => {
 
       const channel = store.sendChannels[0]
 
-      // Simulate channel opening
+      store.sendChannels.forEach((item: { readyState: string }) => {
+        item.readyState = 'open'
+      })
       channel.onopen?.()
 
       expect(store.isConnecting).toBe(false)
@@ -503,7 +507,7 @@ describe('WebRTC Connection Workflow', () => {
       const store = useConnectStore()
       store.initializeConnection()
 
-      store.sendChannels.forEach(channel => {
+      store.sendChannels.forEach((channel: RTCDataChannel) => {
         expect(channel.bufferedAmountLowThreshold).toBeDefined()
         expect(channel.bufferedAmountLowThreshold).toBe(store.maxBufferedAmount)
       })

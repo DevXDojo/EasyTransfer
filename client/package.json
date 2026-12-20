@@ -1,6 +1,6 @@
 {
   "name": "client",
-  "version": "3.4.3",
+  "version": "3.4.4",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,7 +11,10 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "lint": "eslint . --fix",
-    "format": "prettier --write src/ tests/ index.html"
+    "format": "prettier --write src/ tests/ index.html",
+    "lint:check": "eslint .",
+    "format:check": "prettier --check src/ tests/ index.html",
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "@jamescoyle/vue-icon": "^0.1.2",
@@ -42,6 +45,7 @@
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.4",
     "vite-plugin-vue-devtools": "^8.2.1",
-    "vitest": "^5.0.0"
+    "vitest": "^5.0.0",
+    "vue-tsc": "^3.4.3"
   }
 }

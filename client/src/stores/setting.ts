@@ -82,11 +82,8 @@ export const useSettingStore = defineStore('setting', () => {
     const existingIceServers = JSON.parse(
       localStorage.getItem(iceServersStorageName) as string,
     )
-    const newIceServers = [...iceServers.value, ...existingIceServers]
-    const uniqueIceServers = Array.from(
-      new Set(newIceServers.map(server => JSON.stringify(server))),
-    ).map(server => JSON.parse(server))
-    iceServers.value = uniqueIceServers
+    if (Array.isArray(existingIceServers) && existingIceServers.length)
+      iceServers.value = existingIceServers
   }
 
   watch(iceServers, () => {

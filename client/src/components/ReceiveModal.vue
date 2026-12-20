@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useConnectStore } from '@/stores/connect'
 import { useReceiveStore } from '@/stores/receive'
 import ReceiveItem from '@/components/ReceiveItem.vue'
 import { ItemDisplayProps } from '@/types'
@@ -10,17 +8,11 @@ import { mdiDownloadNetwork } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const connectCore = useConnectStore()
 const receiveStore = useReceiveStore()
-const { isConnectSuccess } = storeToRefs(connectCore)
 
 const reactiveDownloadFileItems = ref<ItemDisplayProps[]>([])
 
-watch(isConnectSuccess, (newValue: boolean) => {
-  if (newValue) {
-    receiveStore.receiveFiles()
-  }
-})
+receiveStore.receiveFiles()
 
 watch(
   () => receiveStore.downloadFileItems,

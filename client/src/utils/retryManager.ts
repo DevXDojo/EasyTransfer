@@ -76,10 +76,6 @@ export class RetryManager {
     fileState.retryCount++
     fileState.lastActivity = Date.now()
 
-    console.log(
-      `[INFO] Requesting retry for file ${fileState.name}, missing ${missingChunks.length} chunks, attempt ${fileState.retryCount}/${TRANSFER_CONFIG.maxRetries}`,
-    )
-
     const retryData: RetryData = {
       fileId: fileState.id,
       fileName: fileState.name,

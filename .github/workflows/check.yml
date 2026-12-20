@@ -1,57 +1,31 @@
-name: Check Lint, Format, and Tests
-
+name: Verify
 permissions:
   contents: read
-
 on:
   pull_request:
-    branches:
-      - main
-  push:
-    branches:
-      - main
+    branches: [main]
   workflow_dispatch:
+  workflow_call:
 
 jobs:
-  lint-format-and-test:
+  verify:
     runs-on: ubuntu-latest
-
+    strategy:
+      matrix:
+        package: [client, server]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-
-      - name: Check server
-        run: |
-          cd server
-          npm install
-          npm run lint
-          npm run format -- --check
-          npm run build
-          npm test
-
-      - name: Check client
-        run: |
-          cd client
-          npm install
-          npm run lint
-          npm run format -- --check
-          npm run build
-          npm test
-
-      - name: Check if the code is formatted and linted
-        run: |
-          git diff --exit-code -- . ':(exclude)server/package-lock.json' ':(exclude)client/package-lock.json'
-
-          if [ $? -eq 0 ]; then
-            echo "Code is formatted and linted"
-          else
-            echo "Code is not formatted or linted"
-            exit 1
-          fi
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - run: npm run lint:check
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

@@ -185,14 +185,14 @@ const checkSettings = (): void => {
             type="range"
             id="max-connection-number"
             class="blur shadow"
-            v-model="maxConnectionNumberTmp"
+            v-model.number="maxConnectionNumberTmp"
             @input="checkSettings"
-            min="0"
+            min="1"
             max="16"
             step="1"
           />
           <div class="range-input-label">
-            <span>0</span><span>4</span><span>8</span><span>12</span
+            <span>1</span><span>4</span><span>8</span><span>12</span
             ><span>16</span>
           </div>
         </div>
