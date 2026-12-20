@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.5.0] - 2026-12-20
+
+### Changed
+
+- Wait for receiver acknowledgements, bound reads and aggregate buffering, and retry missing chunks.
+- Isolate signaling outages and restart ICE without page reloads. Test real WebRTC in two Chromium contexts.
+
 ## [3.4.4] - 2026-12-20
 
 ### Fixed

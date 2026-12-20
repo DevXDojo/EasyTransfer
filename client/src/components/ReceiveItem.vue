@@ -91,7 +91,7 @@ watch(
     />
     <div class="download-item-detail">
       <p class="download-item-name">{{ props.name }}</p>
-      <progress
+      <small v-if="state && !success">{{ state }}</small><progress
         class="download-item-progress"
         :value="props.progress"
         :max="props.size"

@@ -2,13 +2,13 @@
 import { ref, Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useConnectStore } from '@/stores/connect'
-import { useSendStore } from '@/stores/send'
+import { useTransferStore } from '@/stores/transfer'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiClose, mdiCamera, mdiSend, mdiCheckBold } from '@mdi/js'
 
 const connectStore = useConnectStore()
 const { isConnectSuccess } = storeToRefs(connectStore)
-const sendStore = useSendStore()
+const sendStore = useTransferStore()
 
 const photoSent: Ref<boolean> = ref(false)
 const showCamera: Ref<boolean> = ref(false)
@@ -78,7 +78,7 @@ async function processAndSendPhoto(): Promise<void> {
         const file = new File([blob], `image_${timestamp}.png`, {
           type: 'image/png',
         })
-        await sendStore.sendFiles([file], 'TRANSFER_TYPE_FILE')
+        await sendStore.sendFiles([file])
       }
     }, 'image/png')
   }

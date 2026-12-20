@@ -1,24 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useSendStore } from '@/stores/send'
+import { useTransferStore } from '@/stores/transfer'
 import SendItem from '@/components/SendItem.vue'
-import { ItemDisplayProps } from '@/types'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiUploadNetwork } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const sendStore = useSendStore()
-
-const reactiveUploadFileItems = ref<ItemDisplayProps[]>([])
-
-watch(
-  () => sendStore.uploadFileItems,
-  (newValue: ItemDisplayProps[]) => {
-    reactiveUploadFileItems.value = newValue
-  },
-  { deep: true },
-)
+const sendStore = useTransferStore()
 </script>
 
 <template>
@@ -28,14 +16,15 @@ watch(
       <p class="upload-cluster-title-text">{{ t('upload.title') }}</p>
     </div>
     <p
-      v-if="reactiveUploadFileItems.length === 0"
+      v-if="sendStore.uploadFileItems.length === 0"
       class="noting-to-upload-text"
     >
       {{ t('upload.nothingToUpload') }}
     </p>
     <SendItem
-      v-for="(uploadFileItem, index) in reactiveUploadFileItems"
-      :key="index"
+      v-for="uploadFileItem in sendStore.uploadFileItems"
+      :key="uploadFileItem.id"
+      :state="uploadFileItem.state"
       :url="uploadFileItem.url"
       :name="uploadFileItem.name"
       :size="uploadFileItem.size"

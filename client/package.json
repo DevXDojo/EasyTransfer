@@ -1,6 +1,6 @@
 {
   "name": "client",
-  "version": "3.4.4",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,12 +8,13 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "lint": "eslint . --fix",
-    "format": "prettier --write src/ tests/ index.html",
+    "format": "prettier --write src/ tests/ e2e/ playwright.config.ts index.html",
     "lint:check": "eslint .",
-    "format:check": "prettier --check src/ tests/ index.html",
+    "format:check": "prettier --check src/ tests/ e2e/ playwright.config.ts index.html",
     "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@typescript-eslint/eslint-plugin": "^8.74.0",
     "@typescript-eslint/parser": "^8.74.0",
     "@vitejs/plugin-vue": "^6.0.11",

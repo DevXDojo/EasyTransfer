@@ -29,3 +29,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Check WebRTC with two Chromium contexts
+        if: matrix.package == 'client'
+        env:
+          PW_CHANNEL: chrome
+        run: |
+          npm ci --prefix ../server
+          npm run build --prefix ../server
+          npm run test:e2e

@@ -61,7 +61,7 @@ const supportsHover = window.matchMedia('(hover: hover)').matches
     />
     <div class="upload-item-detail">
       <p class="upload-item-name">{{ props.name }}</p>
-      <progress
+      <small v-if="state && !success">{{ state }}</small><progress
         class="upload-item-progress"
         :value="props.progress"
         :max="props.size"

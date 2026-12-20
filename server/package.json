@@ -1,6 +1,6 @@
 {
   "name": "file-transfer-server",
-  "version": "3.4.4",
+  "version": "3.5.0",
   "description": "Server for file transfer",
   "main": "dist/src/server.js",
   "type": "module",

@@ -22,19 +22,46 @@ export const useConnectStore = defineStore('connect', () => {
   const sendChannels: Ref<RTCDataChannel[]> = ref([])
   const maxBufferedAmount = TRANSFER_CONFIG.maxBufferedAmount
   const channelLimit = ref(maxConnectionNumber.value)
-  const maxRetransmits = 10
+  let reconnectTimer: number | undefined
+  let timeout: number | undefined
+  let caller = false
   const isConnecting = ref(false)
 
   function initializeConnection() {
+    if (!socket) {
+      socket = io(signalServerUrl)
+      handleServerMsg()
+    }
     sendChannels.value = []
+    candidateQueue = []
+    channelLimit.value = maxConnectionNumber.value
     const peerConnectionConfiguration: PeerConnectionConfig = {
       iceServers: iceServers.value,
     }
 
-    socket = io(signalServerUrl)
     peerConnection.value = new RTCPeerConnection(peerConnectionConfiguration)
 
-    handleServerMsg()
+    const pc = peerConnection.value
+    pc.onconnectionstatechange = () => {
+      if (pc !== peerConnection.value) return
+      window.clearTimeout(reconnectTimer)
+      if (
+        pc.connectionState === 'failed' ||
+        pc.connectionState === 'disconnected'
+      ) {
+        reconnectTimer = window.setTimeout(() => {
+          if (pc !== peerConnection.value) return
+          if (caller && registered.value) {
+            pc.restartIce()
+            connectTarget()
+          } else timeout = window.setTimeout(disconnect, 25000)
+        }, 3000)
+      }
+      if (pc.connectionState === 'connected') {
+        window.clearTimeout(timeout)
+        isConnecting.value = false
+      }
+    }
     establishDataChannel()
   }
 
@@ -42,7 +69,33 @@ export const useConnectStore = defineStore('connect', () => {
     socket?.emit('register', maxConnectionNumber.value)
   }
 
+  function disconnect() {
+    window.clearTimeout(reconnectTimer)
+    window.clearTimeout(timeout)
+    const old = peerConnection.value
+    peerConnection.value = null
+    for (const c of sendChannels.value) {
+      c.onclose = null
+      c.onerror = null
+      c.close()
+    }
+    old?.close()
+    isConnectSuccess.value = false
+    isConnecting.value = false
+    targetId.value = ''
+    caller = false
+    initializeConnection()
+  }
+
+  function startTimeout() {
+    window.clearTimeout(timeout)
+    timeout = window.setTimeout(disconnect, 30000)
+  }
+
   function connectTarget() {
+    if (isConnecting.value) return
+    caller = true
+    startTimeout()
     isConnecting.value = true
 
     peerConnection.value
@@ -56,6 +109,7 @@ export const useConnectStore = defineStore('connect', () => {
           targetId.value,
         )
       })
+      .catch(disconnect)
 
     sendIceCandidate()
   }
@@ -82,12 +136,14 @@ export const useConnectStore = defineStore('connect', () => {
 
     socket?.on('disconnect', () => {
       registered.value = false
-      window.location.reload()
+      socket?.once?.('connect', registerClient)
     })
 
     socket?.on(
       'offer',
       (sdp: RTCSessionDescriptionInit, id: string, number: number) => {
+        if (isConnectSuccess.value && targetId.value !== id) return
+        startTimeout()
         targetId.value = id
         channelLimit.value = Math.min(
           maxConnectionNumber.value,
@@ -111,6 +167,7 @@ export const useConnectStore = defineStore('connect', () => {
           .then(() => {
             addIceCandidate()
           })
+          .catch(disconnect)
 
         sendIceCandidate()
       },
@@ -123,6 +180,7 @@ export const useConnectStore = defineStore('connect', () => {
           .then(() => {
             addIceCandidate()
           })
+          .catch(disconnect)
       } else {
         console.error('[ERROR] Received answer from unexpected id')
       }
@@ -151,7 +209,7 @@ export const useConnectStore = defineStore('connect', () => {
         `fileTransfer${index}`,
         {
           ordered: true,
-          maxRetransmits: maxRetransmits,
+          protocol: 'et/2',
         },
       )
 
@@ -160,6 +218,7 @@ export const useConnectStore = defineStore('connect', () => {
 
         channel.onopen = () => {
           if (getSendChannelState() === 'open') {
+            window.clearTimeout(timeout)
             isConnecting.value = false
             isConnectSuccess.value = true
           }
@@ -171,10 +230,7 @@ export const useConnectStore = defineStore('connect', () => {
           isConnectSuccess.value = false
         }
 
-        channel.onclose = () => {
-          isConnecting.value = false
-          isConnectSuccess.value = false
-        }
+        channel.onclose = disconnect
 
         sendChannels.value.push(channel)
       }
@@ -196,27 +252,9 @@ export const useConnectStore = defineStore('connect', () => {
     }
   }
 
-  let previousIceServers = iceServers.value
-  let previousMaxConnectionNumber = maxConnectionNumber.value
-
-  watch([iceServers, maxConnectionNumber], async () => {
-    if (peerConnection.value) {
-      if (
-        iceServers.value !== previousIceServers ||
-        maxConnectionNumber.value !== previousMaxConnectionNumber
-      ) {
-        console.warn('[INFO] ===Reconnecting===')
-
-        await Promise.all(sendChannels.value.map(channel => channel.close()))
-
-        peerConnection.value.close()
-        socket?.disconnect()
-        window.location.reload()
-
-        previousIceServers = iceServers.value
-        previousMaxConnectionNumber = maxConnectionNumber.value
-      }
-    }
+  watch([iceServers, maxConnectionNumber], () => {
+    if (peerConnection.value && !isConnectSuccess.value && !isConnecting.value)
+      disconnect()
   })
 
   return {
@@ -232,6 +270,7 @@ export const useConnectStore = defineStore('connect', () => {
     initializeConnection,
     registerClient,
     connectTarget,
+    disconnect,
     getSendChannelState,
   }
 })
