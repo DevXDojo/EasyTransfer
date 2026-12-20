@@ -2,7 +2,7 @@
 import { ref, Ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useConnectStore } from '@/stores/connect'
-import { useSendStore } from '@/stores/send'
+import { useTransferStore } from '@/stores/transfer'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiFileUpload } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
@@ -10,16 +10,13 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const connectStore = useConnectStore()
 const { isConnectSuccess } = storeToRefs(connectStore)
-const sendStore = useSendStore()
+const sendStore = useTransferStore()
 
 const fileInput: Ref<HTMLInputElement | null> = ref(null)
 
 async function sendFiles() {
   if (fileInput.value && fileInput.value.files) {
-    await sendStore.sendFiles(
-      Array.from(fileInput.value.files),
-      'TRANSFER_TYPE_FILE',
-    )
+    await sendStore.sendFiles(Array.from(fileInput.value.files))
   }
 }
 

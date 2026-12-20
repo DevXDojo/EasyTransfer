@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [vue()],
   test: {
     globals: true,
+    include:['tests/**/*.test.ts'],
     environment: 'happy-dom',
   },
   resolve: {

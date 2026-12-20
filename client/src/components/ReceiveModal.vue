@@ -1,26 +1,12 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useReceiveStore } from '@/stores/receive'
+import { useTransferStore } from '@/stores/transfer'
 import ReceiveItem from '@/components/ReceiveItem.vue'
-import { ItemDisplayProps } from '@/types'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiDownloadNetwork } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
-const receiveStore = useReceiveStore()
-
-const reactiveDownloadFileItems = ref<ItemDisplayProps[]>([])
-
-receiveStore.receiveFiles()
-
-watch(
-  () => receiveStore.downloadFileItems,
-  (newValue: ItemDisplayProps[]) => {
-    reactiveDownloadFileItems.value = newValue
-  },
-  { deep: true },
-)
+const receiveStore = useTransferStore()
 </script>
 
 <template>
@@ -35,14 +21,15 @@ watch(
       <p class="download-cluster-title-text">{{ t('download.title') }}</p>
     </div>
     <p
-      v-if="reactiveDownloadFileItems.length === 0"
+      v-if="receiveStore.downloadFileItems.length === 0"
       class="noting-to-download-text"
     >
       {{ t('download.nothingToDownload') }}
     </p>
     <ReceiveItem
-      v-for="(downloadFileItem, index) in reactiveDownloadFileItems"
-      :key="index"
+      v-for="downloadFileItem in receiveStore.downloadFileItems"
+      :key="downloadFileItem.id"
+      :state="downloadFileItem.state"
       :url="downloadFileItem.url"
       :name="downloadFileItem.name"
       :size="downloadFileItem.size"

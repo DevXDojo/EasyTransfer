@@ -532,7 +532,7 @@ describe('WebRTC Connection Workflow', () => {
       disconnectHandler?.()
 
       expect(store.registered).toBe(false)
-      expect(reloadMock).toHaveBeenCalled()
+      expect(reloadMock).not.toHaveBeenCalled()
     })
   })
 
@@ -549,14 +549,14 @@ describe('WebRTC Connection Workflow', () => {
       )
     })
 
-    it('should configure max retransmits for channels', () => {
+    it('should advertise reliable transfer control', () => {
       const store = useConnectStore()
       store.initializeConnection()
 
       expect(store.peerConnection!.createDataChannel).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          maxRetransmits: expect.any(Number),
+          protocol: 'et/2',
         }),
       )
     })

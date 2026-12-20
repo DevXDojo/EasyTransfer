@@ -503,3 +503,7 @@ If you're an AI agent and encounter:
 - **Document complex changes** - help future developers (human or AI)
 
 Good luck, and happy coding! 🚀
+
+## Transfer tests
+
+Keep wire-format and scheduler changes in client/src/services/transfer. Run client typecheck and the Playwright browser suite against a built server.

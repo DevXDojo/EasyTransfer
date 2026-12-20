@@ -1,8 +1,8 @@
 import { beforeEach, it, expect, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useConnectStore } from '@/stores/connect'
-import { useSendStore } from '@/stores/send'
-import { useReceiveStore } from '@/stores/receive'
+import { useTransferStore } from '@/stores/transfer'
+
 import { FileProtocol } from '@/utils/fileProtocol'
 
 beforeEach(() => {
@@ -12,8 +12,7 @@ it('keeps equal-sized files matched after skipping an empty file', async () => {
   const conn = useConnectStore()
   const pc = {} as RTCPeerConnection
   conn.peerConnection = pc
-  const receive = useReceiveStore()
-  receive.receiveFiles()
+  const receive = useTransferStore()
   const input = { readyState: 'open' } as RTCDataChannel
   pc.ondatachannel?.({ channel: input } as RTCDataChannelEvent)
   const send = vi.fn((data: Uint8Array) =>
@@ -29,19 +28,20 @@ it('keeps equal-sized files matched after skipping an empty file', async () => {
   conn.channelLimit = 1
   const urls = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test')
   try {
-    await useSendStore().sendFiles(
-      [new File([], 'empty'), new File(['one'], 'A'), new File(['two'], 'B')],
-      'TRANSFER_TYPE_FILE',
-    )
+    await useTransferStore().sendFiles([
+      new File([], 'empty'),
+      new File(['one'], 'A'),
+      new File(['two'], 'B'),
+    ])
     expect(
       receive.downloadFileItems.map(item => [item.name, item.success]),
     ).toEqual([
-      ['A', true],
       ['B', true],
+      ['A', true],
     ])
     expect(
       await Promise.all(urls.mock.calls.map(([file]) => (file as Blob).text())),
-    ).toEqual(['one', 'one', 'two', 'two'])
+    ).toEqual(['one', 'two'])
   } finally {
     urls.mockRestore()
   }

@@ -35,5 +35,6 @@ export interface ItemDisplayProps {
   size: number
   progress: number
   type: string
+  state?: string
   success?: boolean
 }

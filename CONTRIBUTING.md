@@ -171,3 +171,5 @@ Thank you for contributing to EasyTransfer! 🚀
 ## Verification
 
 Use Node 22 and run `npm ci`, `npm run lint:check`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` in both packages. Deployment waits for these checks.
+
+After building the server, run `npm run test:e2e` in client with `PW_CHANNEL=chrome` or install Chromium via `npx playwright install chromium`. Tests use loopback ports 3019 and 5179.

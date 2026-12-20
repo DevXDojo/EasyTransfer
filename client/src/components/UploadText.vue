@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useConnectStore } from '@/stores/connect'
-import { useSendStore } from '@/stores/send'
+import { useTransferStore } from '@/stores/transfer'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiCheckBold, mdiSend } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
@@ -10,7 +10,7 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const connectStore = useConnectStore()
 const { isConnectSuccess } = storeToRefs(connectStore)
-const sendStore = useSendStore()
+const sendStore = useTransferStore()
 
 const textInput = ref<string>('')
 const textSent = ref<boolean>(false)
