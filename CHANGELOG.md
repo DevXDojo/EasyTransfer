@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.7.0] - 2026-12-20
+
+### Changed
+
+- Require approval for new peers and default to manual downloads. Add opt-in discovery by shared network address.
+- Bind signaling events to registered pairs and apply input checks, limits and short-lived TURN access. Update Socket.IO dependencies.
+
 ## [3.6.0] - 2026-12-20
 
 ### Added

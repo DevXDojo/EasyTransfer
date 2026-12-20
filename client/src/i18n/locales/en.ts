@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: 'Connection request',
+    accept: 'Accept',
+    reject: 'Decline',
+    unavailable: 'Device unavailable',
+    discover: 'Share my code with other devices on this network',
     yourCode: 'Your device code',
     files: 'Files',
     text: 'Text',

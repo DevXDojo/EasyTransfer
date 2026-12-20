@@ -195,7 +195,7 @@ describe('WebRTC Connection Workflow', () => {
       errorHandler?.('Connection failed')
 
       expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Connection failed'),
+        expect.stringContaining('Signaling failed'),
       )
       expect(store.isConnecting).toBe(false)
       expect(store.isConnectSuccess).toBe(false)
@@ -253,6 +253,9 @@ describe('WebRTC Connection Workflow', () => {
       vi.clearAllMocks()
 
       await offerHandler?.(mockOffer, 'TARGET123', 5)
+      expect(store.request).toBe('TARGET123')
+      expect(store.peerConnection.createAnswer).not.toHaveBeenCalled()
+      store.accept()
 
       // Wait for all promises to resolve
       await new Promise(resolve => setTimeout(resolve, 10))

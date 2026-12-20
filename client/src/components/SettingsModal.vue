@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useSettingStore } from '@/stores/setting'
+import { useSettingStore, validServer } from '@/stores/setting'
 import { IceServer } from '@/types'
 import { supportedLanguages, supportedThemes } from '@/const'
 import SvgIcon from '@jamescoyle/vue-icon'
@@ -136,7 +136,7 @@ const checkSettings = (): void => {
   }
 
   for (let server of iceServersValue) {
-    if (!server.urls) {
+    if (!validServer(server)) {
       saveAvailable.value = false
       saveText.value = t('settings.iceServersMustHaveUrls')
       return

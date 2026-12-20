@@ -1,28 +1,15 @@
-FROM node:22-alpine
-
+FROM node:22-alpine AS build
 WORKDIR /app
-
-# Copy package files
-COPY package*.json ./
-COPY tsconfig.json ./
-
-# Install dependencies
-RUN npm ci
-
-# Copy source code
+COPY package*.json tsconfig.json ./
+RUN npm ci --no-audit --no-fund
 COPY src ./src
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
-# Build TypeScript
-RUN npm run build && npm prune --omit=dev
-
-# Create non-root user
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S nodejs -u 1001
-RUN chown -R nodejs:nodejs /app
-USER nodejs
-
-# Expose port
+FROM node:22-alpine
+WORKDIR /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/node_modules ./node_modules
+USER node
 EXPOSE 3000
-
-# Start application
-CMD ["npm", "start"]
+CMD ["node", "dist/src/server.js"]

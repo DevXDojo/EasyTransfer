@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: 'Verbindungsanfrage',
+    accept: 'Annehmen',
+    reject: 'Ablehnen',
+    unavailable: 'Gerät nicht verfügbar',
+    discover: 'Code mit Geräten im selben Netzwerk teilen',
     yourCode: 'Dein Gerätecode',
     files: 'Dateien',
     text: 'Text',

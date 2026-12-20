@@ -6,6 +6,14 @@ services:
     restart: unless-stopped
     environment:
       PORT: 3000
+      TURN_SECRET: ${TURN_SECRET:?Set TURN_SECRET}
+      TURN_DOMAIN: ${TURN_DOMAIN}
+      ALLOWED_ORIGINS: https://${APP_DOMAIN}
+      TRUST_PROXY: "1"
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
     ports:
       - "127.0.0.1:3000:3000"
 
@@ -13,14 +21,26 @@ services:
     image: coturn/coturn:latest
     container_name: easytransfer-coturn
     restart: unless-stopped
+    logging:
+      options:
+        max-size: "5m"
+        max-file: "2"
     network_mode: host
     command:
       - --listening-port=3478
       - --listening-ip=${PUBLIC_IP}
       - --relay-ip=${PUBLIC_IP}
       - --fingerprint
-      - --lt-cred-mech
-      - --user=${TURN_USER}:${TURN_PASSWORD}
+      - --use-auth-secret
+      - --static-auth-secret=${TURN_SECRET:?Set TURN_SECRET}
+      - --user-quota=8
+      - --total-quota=80
+      - --no-cli
+      - --no-multicast-peers
+      - --denied-peer-ip=10.0.0.0-10.255.255.255
+      - --denied-peer-ip=172.16.0.0-172.31.255.255
+      - --denied-peer-ip=192.168.0.0-192.168.255.255
+      - --denied-peer-ip=169.254.0.0-169.254.255.255
       - --realm=${TURN_REALM}
       - --server-name=${TURN_DOMAIN}
       - --external-ip=${PUBLIC_IP}

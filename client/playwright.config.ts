@@ -16,7 +16,6 @@ export default defineConfig({
       env: {
         VITE_SIGNAL_SERVER_URL: 'http://127.0.0.1:3019',
         VITE_STUN_URL: 'stun:127.0.0.1:3478',
-        VITE_TURN_URL: 'turn:127.0.0.1:3478',
       },
     },
   ],

@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: '连接请求',
+    accept: '接受',
+    reject: '拒绝',
+    unavailable: '设备不可用',
+    discover: '向同一网络中的设备显示我的设备码',
     yourCode: '本机设备码',
     files: '文件',
     text: '文字',

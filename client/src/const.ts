@@ -1,19 +1,10 @@
 import { IceServer } from '@/types'
 
-const turnUrl = process.env.VITE_TURN_URL || 'turn:turn.ch3nyang.top:3478'
-const turnUsername = process.env.VITE_TURN_USERNAME || 'easytransfer'
-const turnCredential =
-  process.env.VITE_TURN_CREDENTIAL || 'change-this-turn-password'
 const stunUrl = process.env.VITE_STUN_URL || 'stun:turn.ch3nyang.top:3478'
 
 export const defaultMaxConnectionNumber: number = 10
 
 export const defaultIceServers: IceServer[] = [
-  {
-    urls: turnUrl,
-    username: turnUsername,
-    credential: turnCredential,
-  },
   {
     urls: stunUrl,
   },

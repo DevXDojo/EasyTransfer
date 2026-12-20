@@ -85,3 +85,7 @@ Security updates are prioritized and released as soon as possible:
 - [Project Wiki](https://github.com/DevXDojo/EasyTransfer/wiki/Navigator)
 
 Thank you for helping keep EasyTransfer secure!
+
+## Pairing and relay credentials
+
+Verify the displayed code before accepting a request. Device codes are short-lived routing identifiers. Devices behind a shared gateway can see other opted-in devices. Keep discovery off on shared or untrusted networks. Use a private TURN secret on the signaling server, with X-Real-IP supplied by a trusted reverse proxy.
