@@ -1,147 +1,93 @@
 <script setup lang="ts">
-import { useI18n } from 'vue-i18n'
 import HeaderModal from '@/components/HeaderModal.vue'
 import OperationId from '@/components/OperationId.vue'
-import UploadFile from '@/components/UploadFile.vue'
-import UploadText from '@/components/UploadText.vue'
-import TransferItem from '@/components/TransferItem.vue'
+import UploadModal from '@/components/UploadModal.vue'
+import TransferList from '@/components/TransferList.vue'
 import FooterModal from '@/components/FooterModal.vue'
+import { useConnectStore } from '@/stores/connect'
 import { useTransferStore } from '@/stores/transfer'
-import SvgIcon from '@jamescoyle/vue-icon'
-import {
-  mdiArrowTopRight,
-  mdiArrowBottomLeft,
-  mdiTrayArrowDown,
-  mdiTrayArrowUp,
-} from '@mdi/js'
-const { t } = useI18n()
+
+const conn = useConnectStore()
 const store = useTransferStore()
-const lists = [
-  {
-    outgoing: true,
-    title: 'upload.title',
-    empty: 'upload.nothingToUpload',
-    items: store.uploadFileItems,
-    icon: mdiArrowTopRight,
-    placeholder: mdiTrayArrowUp,
-  },
-  {
-    outgoing: false,
-    title: 'download.title',
-    empty: 'download.nothingToDownload',
-    items: store.downloadFileItems,
-    icon: mdiArrowBottomLeft,
-    placeholder: mdiTrayArrowDown,
-  },
-]
 </script>
+
 <template>
   <HeaderModal />
-  <main>
-    <OperationId />
-    <div class="split">
-      <UploadFile />
-      <UploadText />
+  <main id="app-content" :class="{ connected: conn.isConnectSuccess }">
+    <div class="controls">
+      <OperationId />
+      <UploadModal v-show="conn.isConnectSuccess" />
     </div>
-    <div class="section-title">
-      <h2>{{ t('transfer.activity') }}</h2>
-      <button
-        v-if="store.uploadFileItems.length || store.downloadFileItems.length"
-        class="link"
-        @click="store.clear"
-      >
-        {{ t('transfer.clear') }}
-      </button>
-    </div>
-    <div class="split">
-      <section
-        v-for="list in lists"
-        :key="list.title"
-        class="panel history"
-        :class="list.outgoing ? 'sent' : 'received'"
-      >
-        <h3>
-          <SvgIcon type="mdi" :path="list.icon" size="1.25rem" />{{
-            t(list.title)
-          }}<small>{{ list.items.length }}</small>
-        </h3>
-        <div v-if="!list.items.length" class="empty">
-          <SvgIcon type="mdi" :path="list.placeholder" size="2rem" />{{
-            t(list.empty)
-          }}
-        </div>
-        <TransferItem
-          v-for="item in list.items"
-          :key="item.id"
-          :item="item"
-          :outgoing="list.outgoing"
-        />
-      </section>
-    </div>
+    <TransferList v-if="conn.isConnectSuccess || store.transferItems.length" />
   </main>
   <FooterModal />
 </template>
+
 <style scoped>
 main {
-  width: min(100% - 3rem, 68rem);
-  margin: 2.2rem auto;
-  flex: 1;
+  width: min(54rem, var(--page-width));
+  margin: 3rem 0;
 }
-.split {
+main:not(.connected) .transfer-list {
+  margin-top: 1.5rem;
+  background: var(--surface);
+  padding: var(--pane-space);
+  border-radius: var(--border-radius);
+}
+.connected {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: minmax(19rem, 28%) minmax(0, 1fr);
+  width: var(--page-width);
+  background: var(--surface);
+  overflow: clip;
+  border-radius: 1.125rem;
+  box-shadow: var(--shadow-window);
 }
-.section-title {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin: 2rem 0 1rem;
+.controls {
+  min-width: 0;
 }
-h2 {
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
-  margin: 0;
+.connected .controls {
+  padding: var(--pane-space);
+  background: var(--panel) url('@/assets/connected.svg') right top / 7.5rem auto
+    no-repeat;
+  display: grid;
+  gap: 1.75rem;
+  align-content: start;
 }
-small {
-  font-size: 0.78rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 1rem;
-  color: var(--muted);
-  background: var(--wash);
+@media (min-width: 1100px) and (max-width: 1260px) {
+  .connected .controls {
+    background-size: 6rem auto;
+  }
 }
-.history {
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-  align-self: start;
-}
-.history h3 {
-  margin: 0;
-}
-.sent h3 svg {
-  color: var(--brand);
-}
-.received h3 svg {
-  color: var(--success-color);
-}
-.empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  min-height: 5rem;
-  color: var(--muted);
-  font-size: 0.92rem;
+@media (min-width: 721px) and (max-width: 1099px) {
+  .connected {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .connected .controls {
+    background-image: none;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    align-items: center;
+    gap: 2rem;
+  }
 }
 @media (max-width: 720px) {
-  .split {
-    grid-template-columns: 1fr;
+  .connected {
+    display: block;
+    width: 100%;
+    padding-inline: var(--gutter);
+    flex: 1;
+    border-radius: 0;
+    box-shadow: none;
+    margin: 0;
+  }
+  .connected .controls {
+    padding: 1.25rem var(--gutter);
+    margin-inline: calc(-1 * var(--gutter));
     gap: 1rem;
+    background: var(--panel);
   }
   main {
-    width: calc(100% - 2rem);
-    margin: 1rem auto;
+    margin: 1.5rem 0;
   }
 }
 </style>

@@ -1,11 +1,3 @@
-export {}
-
-declare global {
-  interface Window {
-    stream?: MediaStream
-  }
-}
-
 declare global {
   namespace NodeJS {
     interface Process {

@@ -26,7 +26,13 @@ const iconNameToPath: { [key: string]: string } = {
 }
 
 export function isLinkMessage(text: string): boolean {
-  return !!urlPattern.test(text)
+  if (!/^(https?|ftp):\/\//i.test(text) || /\s/.test(text)) return false
+  try {
+    const url = new URL(text)
+    return !!url.hostname && !url.username && !url.password
+  } catch {
+    return false
+  }
 }
 
 export function isImageType(name: string): boolean {
@@ -47,11 +53,6 @@ export function decideFileType(name: string): string {
 
   return mdiFileDocument
 }
-
-const urlPattern = new RegExp(
-  '^(?!mailto:)(?:(?:http|https|ftp)://)(?:\\S+(?::\\S*)?@)?(?:(?:(?:[1-9]\\d?|1\\d\\d|2[01]\\d|22[0-3])(?:\\.(?:1?\\d{1,2}|2[0-4]\\d|25[0-5])){2}(?:\\.(?:[0-9]\\d?|1\\d\\d|2[0-4]\\d|25[0-4]))|(?:(?:[a-z\\u00a1-\\uffff0-9]+-?)*[a-z\\u00a1-\\uffff0-9]+)(?:\\.(?:[a-z\\u00a1-\\uffff0-9]+-?)*[a-z\\u00a1-\\uffff0-9]+)*(?:\\.(?:[a-z\\u00a1-\\uffff]{2,})))|localhost)(?::\\d{2,5})?(?:(/|\\?|#)[^\\s]*)?$',
-  'i', // fragment locator
-)
 
 const imageFormats = [
   '.png',

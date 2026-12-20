@@ -136,9 +136,25 @@ export class FileProtocol {
    */
   static parseRetryData(data: string): RetryData | null {
     try {
-      return JSON.parse(data) as RetryData
-    } catch (error) {
-      console.error('[ERR] Failed to parse retry data:', error)
+      const retry: Partial<RetryData> | null = JSON.parse(data)
+      if (
+        !retry ||
+        typeof retry.fileId !== 'string' ||
+        !retry.fileId ||
+        typeof retry.fileName !== 'string' ||
+        !Array.isArray(retry.missingChunks) ||
+        retry.missingChunks.length > 65536 ||
+        !retry.missingChunks.every(
+          n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff,
+        )
+      )
+        return null
+      return {
+        fileId: retry.fileId,
+        fileName: retry.fileName,
+        missingChunks: retry.missingChunks,
+      }
+    } catch {
       return null
     }
   }

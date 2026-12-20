@@ -53,6 +53,17 @@ describe('msgType utilities', () => {
       expect(isLinkMessage('example.com')).toBe(false)
     })
 
+    it('rejects malformed links and embedded login information', () => {
+      for (const value of [
+        'https://',
+        'https://user@example.com',
+        'https://example.com/ extra',
+        'javascript:foo',
+      ]) {
+        expect(isLinkMessage(value)).toBe(false)
+      }
+    })
+
     it('should return false for empty string', () => {
       expect(isLinkMessage('')).toBe(false)
     })

@@ -27,6 +27,7 @@ export const useConnectStore = defineStore('connect', () => {
   let reconnectTimer: number | undefined
   let timeout: number | undefined
   let caller = false
+  let registeredLimit = 0
   let relay: IceServer | undefined
   let pending: RTCSessionDescriptionInit | undefined
   const request = ref('')
@@ -90,7 +91,8 @@ export const useConnectStore = defineStore('connect', () => {
   }
 
   async function registerClient() {
-    socket?.emit('register', maxConnectionNumber.value)
+    registeredLimit = maxConnectionNumber.value
+    socket?.emit('register', registeredLimit)
   }
 
   function disconnect() {
@@ -111,6 +113,8 @@ export const useConnectStore = defineStore('connect', () => {
     isConnecting.value = false
     targetId.value = ''
     caller = false
+    if (registered.value && registeredLimit !== maxConnectionNumber.value)
+      void registerClient()
     initializeConnection()
   }
 
@@ -288,7 +292,7 @@ export const useConnectStore = defineStore('connect', () => {
         `fileTransfer${index}`,
         {
           ordered: true,
-          protocol: 'et/2',
+          protocol: window.crypto.subtle ? 'et/4' : 'et/2',
         },
       )
 

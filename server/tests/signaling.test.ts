@@ -48,6 +48,20 @@ it("registers idempotently and negotiates the lower channel count", async () => 
   b.socket.emit("leave");
   await left;
 });
+it("applies a changed channel limit on the next pairing without changing codes", async () => {
+  const [a, b] = await peers();
+  const registered = new Promise<string>((resolve) =>
+    a.socket.once("success", resolve),
+  );
+  a.socket.emit("register", 2);
+  expect(await registered).toBe(a.id);
+  a.socket.emit("register", -1);
+  const offered = new Promise<number>((resolve) =>
+    b.socket.once("offer", (_, _id: string, limit: number) => resolve(limit)),
+  );
+  a.socket.emit("offer", { type: "offer", sdp: "test" }, a.id, b.id);
+  expect(await offered).toBe(2);
+});
 it("only lists peers when both opt in and removes them when leaving", async () => {
   const [a, b] = await peers();
   const nearby = () =>

@@ -163,18 +163,21 @@ export function createSignal(port: number) {
     }
     socket.on("ice", ice);
     socket.on("register", (limit: unknown) => {
-      if (client) {
-        socket.emit("success", client.id);
-        return;
-      }
       if (
         typeof limit !== "number" ||
         !Number.isInteger(limit) ||
         limit < 1 ||
-        limit > 16 ||
-        ++pool.registrations > 120 ||
-        clients.size >= 50000
+        limit > 16
       ) {
+        if (!client) socket.disconnect(true);
+        return;
+      }
+      if (client) {
+        if (!client.peer) client.limit = limit;
+        socket.emit("success", client.id);
+        return;
+      }
+      if (++pool.registrations > 120 || clients.size >= 50000) {
         socket.disconnect(true);
         return;
       }

@@ -559,7 +559,7 @@ describe('WebRTC Connection Workflow', () => {
       expect(store.peerConnection!.createDataChannel).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
-          protocol: 'et/2',
+          protocol: 'et/4',
         }),
       )
     })

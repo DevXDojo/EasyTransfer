@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [4.0.0] - 2026-12-21
+
+### Added
+
+- Negotiate ET4 for files, with 32-bit chunk indexes, per-frame SHA-256 checks and ordered writes within a 32-frame window.
+- Resume interrupted transfers in the same tabs for 15 minutes. Ask before receiving files over 128 MiB and stream them to a chosen destination where supported.
+- Show transfer status, completion times and image previews in separate desktop lists and one mobile history.
+- Preview themes, edit ICE servers in a form or JSON, and discard unsaved settings on cancel.
+- Show images and playable videos below their file details. Zoom and pan photos, and keep video position when opening and closing the viewer.
+- Add a camera grid, camera switching, retakes and a photo review before sending.
+- Refresh the English and Chinese covers and use portrait artwork on narrow README pages.
+- Exercise interrupted transfers, photo capture and large-file receipts in Chromium.
+- Apply changed channel limits to the next pairing without reloading the page.
+- Remove unused client test tooling and watch the server TypeScript sources during development.
+
 ## [3.7.0] - 2026-12-20
 
 ### Changed

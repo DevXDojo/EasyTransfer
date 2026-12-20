@@ -1,6 +1,6 @@
 {
   "name": "client",
-  "version": "3.7.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -37,7 +37,6 @@
     "@vitest/ui": "^5.1.2",
     "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/runtime-core": "^3.5.26",
-    "@vue/test-utils": "^2.6.0",
     "eslint": "^10.16.0",
     "eslint-plugin-vue": "^10.12.1",
     "happy-dom": "^21.0.4",
