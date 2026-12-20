@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: 'Запрос на подключение',
+    accept: 'Принять',
+    reject: 'Отклонить',
+    unavailable: 'Устройство недоступно',
+    discover: 'Показать код устройствам в этой сети',
     yourCode: 'Код устройства',
     files: 'Файлы',
     text: 'Текст',

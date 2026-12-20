@@ -21,26 +21,17 @@ Notes:
 - `turn` must be DNS only because regular Cloudflare proxy does not proxy TURN UDP traffic.
 - Keep SSL/TLS mode as `Full` or `Full (strict)` after the origin certificate is installed.
 
-## GitHub Variables and Secret
+## Configuration
 
-Set these repository variables for the client build:
+Only set `VITE_SIGNAL_SERVER_URL` and `VITE_STUN_URL` in the client build. Never put a TURN password or the shared secret in a client build. The signaling server issues one-hour credentials. The client refreshes them every 45 minutes unless using custom ICE servers.
 
-```text
-VITE_SIGNAL_SERVER_URL=https://signal.ch3nyang.top
-VITE_TURN_URL=turn:turn.ch3nyang.top:3478
-VITE_TURN_USERNAME=easytransfer
-VITE_STUN_URL=stun:turn.ch3nyang.top:3478
-```
+Generate a random `TURN_SECRET` with `openssl rand -hex 32` on the host. Keep it in the server-only env file with mode 600. Both services must use the same value. Upgrading from 3.6 replaces the old TURN username and password and requires restarting both services. Reload older clients for relay support.
 
-Set this repository secret:
-
-```text
-VITE_TURN_CREDENTIAL=<same value as TURN_PASSWORD on the server>
-```
+Only enable `TRUST_PROXY=1` behind a trusted proxy that overwrites X-Real-IP. If using a CDN, configure Nginx to restore the real client address from [trusted Cloudflare networks](https://www.cloudflare.com/ips/) using [the real IP module](https://developers.cloudflare.com/support/troubleshooting/restoring-visitor-ips/restoring-original-visitor-ips/) before enabling discovery. A shared public IP can include unrelated users. Discovery requires opt-in from each user.
 
 ## Server Commands
 
-Create `/opt/easytransfer/deploy/.env` from `deploy/.env.example`, replace the example domains and password, then start services:
+Create `/opt/easytransfer/deploy/.env` from `deploy/.env.example`, replace the example domains and secret, then start services:
 
 ```bash
 cd /opt/easytransfer/deploy

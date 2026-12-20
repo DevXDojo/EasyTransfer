@@ -9,6 +9,17 @@ import {
   defaultTheme,
 } from '@/const'
 
+export function validServer(server: IceServer) {
+  return (
+    !!server &&
+    typeof server.urls === 'string' &&
+    /^(stun|stuns|turn|turns):[^\s/]+$/.test(server.urls) &&
+    (!server.urls.startsWith('turn') ||
+      (typeof server.username === 'string' &&
+        typeof server.credential === 'string'))
+  )
+}
+
 export const useSettingStore = defineStore('setting', () => {
   // autoDisplayImage
   const autoDisplayImage: Ref<boolean> = ref(true)
@@ -43,7 +54,7 @@ export const useSettingStore = defineStore('setting', () => {
   })
 
   // autoDownload
-  const autoDownload: Ref<boolean> = ref(true)
+  const autoDownload: Ref<boolean> = ref(false)
 
   if (localStorage.getItem('autoDownload')) {
     autoDownload.value = JSON.parse(
@@ -56,14 +67,13 @@ export const useSettingStore = defineStore('setting', () => {
   })
 
   // maxConnectionNumber
-  const maxConnectionNumberStorageName =
-    'maxConnectionNumber-' + (process.package_version as string)
+  const maxConnectionNumberStorageName = 'maxConnectionNumber'
   const maxConnectionNumber: Ref<number> = ref(defaultMaxConnectionNumber)
 
   if (localStorage.getItem(maxConnectionNumberStorageName)) {
-    maxConnectionNumber.value = JSON.parse(
-      localStorage.getItem(maxConnectionNumberStorageName) as string,
-    )
+    const saved = Number(localStorage.getItem(maxConnectionNumberStorageName))
+    if (Number.isInteger(saved) && saved >= 1 && saved <= 16)
+      maxConnectionNumber.value = saved
   }
 
   watch(maxConnectionNumber, () => {
@@ -74,16 +84,23 @@ export const useSettingStore = defineStore('setting', () => {
   })
 
   // iceServers
-  const iceServersStorageName =
-    'iceServers-' + (process.package_version as string)
+  const iceServersStorageName = 'iceServers'
   const iceServers: Ref<IceServer[]> = ref(defaultIceServers)
 
   if (localStorage.getItem(iceServersStorageName)) {
-    const existingIceServers = JSON.parse(
-      localStorage.getItem(iceServersStorageName) as string,
-    )
-    if (Array.isArray(existingIceServers) && existingIceServers.length)
-      iceServers.value = existingIceServers
+    try {
+      const existingIceServers = JSON.parse(
+        localStorage.getItem(iceServersStorageName) as string,
+      )
+      if (
+        Array.isArray(existingIceServers) &&
+        existingIceServers.length &&
+        existingIceServers.every(validServer)
+      )
+        iceServers.value = existingIceServers
+    } catch {
+      /* Use defaults for unreadable preferences. */
+    }
   }
 
   watch(iceServers, () => {

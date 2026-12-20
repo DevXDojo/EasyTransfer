@@ -1,4 +1,6 @@
-import { ref, watch, Ref } from 'vue'
+import { defaultIceServers } from '@/const'
+import type { IceServer } from '@/types'
+import { ref, watch, Ref, onScopeDispose } from 'vue'
 import { defineStore, storeToRefs } from 'pinia'
 import { useSettingStore } from '@/stores/setting'
 import { io, Socket } from 'socket.io-client'
@@ -25,6 +27,28 @@ export const useConnectStore = defineStore('connect', () => {
   let reconnectTimer: number | undefined
   let timeout: number | undefined
   let caller = false
+  let relay: IceServer | undefined
+  let pending: RTCSessionDescriptionInit | undefined
+  const request = ref('')
+  const problem = ref('')
+  const discover = ref(false)
+  const nearby = ref<string[]>([])
+  watch(discover, on => socket?.emit('discover', on))
+  const refresh = window.setInterval(() => {
+    if (registered.value) socket?.emit('ice')
+  }, 2700000)
+  onScopeDispose(() => {
+    window.clearInterval(refresh)
+    window.clearTimeout(timeout)
+    window.clearTimeout(reconnectTimer)
+    socket?.disconnect()
+  })
+  function configuration() {
+    const defaults =
+      JSON.stringify(iceServers.value) === JSON.stringify(defaultIceServers)
+    return defaults && relay ? [...iceServers.value, relay] : iceServers.value
+  }
+
   const isConnecting = ref(false)
 
   function initializeConnection() {
@@ -36,7 +60,7 @@ export const useConnectStore = defineStore('connect', () => {
     candidateQueue = []
     channelLimit.value = maxConnectionNumber.value
     const peerConnectionConfiguration: PeerConnectionConfig = {
-      iceServers: iceServers.value,
+      iceServers: configuration(),
     }
 
     peerConnection.value = new RTCPeerConnection(peerConnectionConfiguration)
@@ -70,6 +94,9 @@ export const useConnectStore = defineStore('connect', () => {
   }
 
   function disconnect() {
+    if (registered.value) socket?.emit('leave')
+    request.value = ''
+    pending = undefined
     window.clearTimeout(reconnectTimer)
     window.clearTimeout(timeout)
     const old = peerConnection.value
@@ -89,11 +116,15 @@ export const useConnectStore = defineStore('connect', () => {
 
   function startTimeout() {
     window.clearTimeout(timeout)
-    timeout = window.setTimeout(disconnect, 30000)
+    timeout = window.setTimeout(() => {
+      problem.value = 'timeout'
+      disconnect()
+    }, 30000)
   }
 
   function connectTarget() {
     if (isConnecting.value) return
+    problem.value = ''
     caller = true
     startTimeout()
     isConnecting.value = true
@@ -122,9 +153,60 @@ export const useConnectStore = defineStore('connect', () => {
     }
   }
 
+  function accept() {
+    if (!pending) return
+    const sdp = pending
+    pending = undefined
+    request.value = ''
+    peerConnection.value
+      ?.setRemoteDescription(new RTCSessionDescription(sdp))
+      .then(() => peerConnection.value?.createAnswer())
+      .then(answer => peerConnection.value?.setLocalDescription(answer))
+      .then(() => {
+        socket?.emit(
+          'answer',
+          peerConnection.value?.localDescription,
+          clientId.value,
+          targetId.value,
+        )
+      })
+      .then(() => {
+        addIceCandidate()
+      })
+      .catch(disconnect)
+
+    sendIceCandidate()
+  }
   function handleServerMsg() {
+    socket?.on('ice', (server: IceServer) => {
+      if (
+        typeof server?.urls !== 'string' ||
+        !server.urls.startsWith('turn:') ||
+        typeof server.credential !== 'string'
+      )
+        return
+      relay = server
+      try {
+        peerConnection.value?.setConfiguration({ iceServers: configuration() })
+      } catch {
+        relay = undefined
+      }
+    })
+    socket?.on('nearby', (ids: string[]) => {
+      if (Array.isArray(ids))
+        nearby.value = ids
+          .filter(id => typeof id === 'string' && id.length === 4)
+          .slice(0, 16)
+    })
+    socket?.on('expired', () => {
+      problem.value = 'peer'
+      disconnect()
+    })
     socket?.on('error', (error: string) => {
-      console.error(`[ERROR] ${error}`)
+      console.error('[ERROR] Signaling failed')
+      problem.value = error === 'timeout' ? 'timeout' : 'unavailable'
+      if (isConnectSuccess.value) return
+      disconnect()
       isConnecting.value = false
       isConnectSuccess.value = false
     })
@@ -132,10 +214,12 @@ export const useConnectStore = defineStore('connect', () => {
     socket?.on('success', (id: string) => {
       clientId.value = id
       registered.value = true
+      if (discover.value) socket?.emit('discover', true)
     })
 
     socket?.on('disconnect', () => {
       registered.value = false
+      nearby.value = []
       socket?.once?.('connect', registerClient)
     })
 
@@ -152,45 +236,40 @@ export const useConnectStore = defineStore('connect', () => {
 
         isConnecting.value = true
 
-        peerConnection.value
-          ?.setRemoteDescription(new RTCSessionDescription(sdp))
-          .then(() => peerConnection.value?.createAnswer())
-          .then(answer => peerConnection.value?.setLocalDescription(answer))
-          .then(() => {
-            socket?.emit(
-              'answer',
-              peerConnection.value?.localDescription,
-              clientId.value,
-              targetId.value,
-            )
-          })
-          .then(() => {
-            addIceCandidate()
-          })
-          .catch(disconnect)
-
-        sendIceCandidate()
+        problem.value = ''
+        pending = sdp
+        if (isConnectSuccess.value) accept()
+        else request.value = id
       },
     )
 
-    socket?.on('answer', (sdp: RTCSessionDescriptionInit, id: string) => {
-      if (targetId.value === id) {
-        peerConnection.value
-          ?.setRemoteDescription(new RTCSessionDescription(sdp))
-          .then(() => {
-            addIceCandidate()
-          })
-          .catch(disconnect)
-      } else {
-        console.error('[ERROR] Received answer from unexpected id')
-      }
-    })
+    socket?.on(
+      'answer',
+      (sdp: RTCSessionDescriptionInit, id: string, limit?: number) => {
+        if (targetId.value === id) {
+          if (limit && Number.isInteger(limit))
+            channelLimit.value = Math.max(
+              1,
+              Math.min(limit, maxConnectionNumber.value),
+            )
+          peerConnection.value
+            ?.setRemoteDescription(new RTCSessionDescription(sdp))
+            .then(() => {
+              addIceCandidate()
+            })
+            .catch(disconnect)
+        } else {
+          console.error('[ERROR] Received answer from unexpected id')
+        }
+      },
+    )
 
-    socket?.on('candidate', (candidate: RTCIceCandidateInit) => {
+    socket?.on('candidate', (candidate: RTCIceCandidateInit, from?: string) => {
+      if (from && from !== targetId.value) return
       if (peerConnection.value?.remoteDescription) {
         peerConnection.value.addIceCandidate(new RTCIceCandidate(candidate))
       } else {
-        candidateQueue.push(candidate)
+        if (candidateQueue.length < 128) candidateQueue.push(candidate)
       }
     })
   }
@@ -258,6 +337,11 @@ export const useConnectStore = defineStore('connect', () => {
   })
 
   return {
+    discover,
+    nearby,
+    problem,
+    request,
+    accept,
     peerConnection,
     isConnectSuccess,
     registered,

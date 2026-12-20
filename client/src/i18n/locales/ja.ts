@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: '接続リクエスト',
+    accept: '許可',
+    reject: '拒否',
+    unavailable: '端末が利用できません',
+    discover: '同じネットワークの端末にコードを表示',
     yourCode: '端末コード',
     files: 'ファイル',
     text: 'テキスト',

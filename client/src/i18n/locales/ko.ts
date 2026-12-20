@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: '연결 요청',
+    accept: '수락',
+    reject: '거절',
+    unavailable: '기기 사용 불가',
+    discover: '같은 네트워크의 기기에 내 코드 표시',
     yourCode: '내 기기 코드',
     files: '파일',
     text: '텍스트',

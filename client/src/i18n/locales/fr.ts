@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: 'Demande de connexion',
+    accept: 'Accepter',
+    reject: 'Refuser',
+    unavailable: 'Appareil indisponible',
+    discover: 'Partager mon code sur ce réseau',
     yourCode: 'Code de cet appareil',
     files: 'Fichiers',
     text: 'Texte',

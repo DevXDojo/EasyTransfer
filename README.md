@@ -19,6 +19,8 @@ Updated peers acknowledge complete transfers and support empty files. Transfers 
 
 Scan the QR code to fill in a peer code and confirm the connection. Choose folders, paste images, pause, cancel or retry. Folder entries download individually.
 
+Check the peer code before accepting a request. Optional discovery shares codes with other opted-in users on the same public network address. Automatic downloads default to off.
+
 ## How to use
 
 1. Visit [EasyTransfer](https://file.ch3nyang.top/) on the two devices where you need to transfer files.

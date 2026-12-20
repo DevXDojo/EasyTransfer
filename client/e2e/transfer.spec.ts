@@ -15,6 +15,8 @@ test('two browser contexts exchange text and a multi-chunk file', async ({
   await expect(a.locator('.qrbox img')).toHaveAttribute('src', /^data:image/)
   await a.locator('#targetIdInput').fill((await code.innerText()).trim())
   await a.locator('#connectButton').click()
+  await expect(b.locator('#textInput')).toBeDisabled()
+  await b.locator('#accept').click()
   await expect(a.locator('#textInput')).toBeEnabled({ timeout: 15000 })
   await a.locator('#textInput').fill('hello peer')
   await a.locator('#sendButton').click()

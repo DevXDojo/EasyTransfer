@@ -110,7 +110,22 @@ onMounted(() => {
       </div>
     </div>
     <div class="remote">
-      <template v-if="conn.isConnectSuccess">
+      <template v-if="conn.request"
+        ><p role="alert">
+          {{ t('transfer.incoming') }} · <b>{{ conn.request }}</b>
+        </p>
+        <div class="row">
+          <button id="accept" class="tool" @click="conn.accept">
+            {{ t('transfer.accept') }}</button><button
+            class="qr"
+            id="reject"
+            @click="conn.disconnect"
+          >
+            {{ t('transfer.reject') }}
+          </button>
+        </div></template
+      >
+      <template v-else-if="conn.isConnectSuccess">
         <div class="row">
           <SvgIcon type="mdi" :path="mdiLanConnect" size="1.3rem" />{{
             t('transfer.ready')
@@ -156,10 +171,48 @@ onMounted(() => {
           </button>
         </div>
       </form>
+      <small role="status" v-if="conn.problem">{{
+        t('transfer.' + conn.problem)
+      }}</small>
     </div>
   </section>
+  <div
+    class="discover"
+    v-if="conn.registered && !conn.isConnectSuccess && !conn.isConnecting"
+  >
+    <label
+      ><input type="checkbox" v-model="conn.discover" />
+      {{ t('transfer.discover') }}</label
+    >
+    <button
+      class="tool"
+      v-for="code in conn.nearby"
+      :key="code"
+      @click="conn.targetId = code"
+    >
+      {{ code }}
+    </button>
+  </div>
 </template>
 <style scoped>
+.discover {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0 0 1.25rem;
+}
+.discover input {
+  min-height: 0;
+  width: auto;
+  min-width: 0;
+}
+.remote .tool {
+  color: var(--dark-color);
+}
+
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

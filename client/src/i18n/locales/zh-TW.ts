@@ -1,5 +1,10 @@
 export default {
   transfer: {
+    incoming: '連線請求',
+    accept: '接受',
+    reject: '拒絕',
+    unavailable: '裝置無法使用',
+    discover: '向相同網路的裝置顯示我的裝置碼',
     yourCode: '本機裝置碼',
     files: '檔案',
     text: '文字',

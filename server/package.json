@@ -1,6 +1,6 @@
 {
   "name": "file-transfer-server",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "description": "Server for file transfer",
   "main": "dist/src/server.js",
   "type": "module",
@@ -36,6 +36,7 @@
     "eslint": "^10.16.0",
     "nodemon": "^3.1.14",
     "prettier": "^3.10.1",
+    "socket.io-client": "^4.8.4",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"
   }
