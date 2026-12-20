@@ -1,650 +1,414 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
-import { useSettingStore, validServer } from '@/stores/setting'
-import { IceServer } from '@/types'
-import { supportedLanguages, supportedThemes } from '@/const'
-import SvgIcon from '@jamescoyle/vue-icon'
-import { mdiCog } from '@mdi/js'
+import { ref, reactive, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { useSettingStore } from '@/stores/setting'
+import { supportedLanguages } from '@/const'
+import { applyTheme } from '@/utils/themeManager'
 import { useI18n } from 'vue-i18n'
+import SvgIcon from '@jamescoyle/vue-icon'
+import {
+  mdiClose,
+  mdiArrowLeft,
+  mdiChevronRight,
+  mdiChevronDown,
+  mdiImageOutline,
+  mdiVolumeHigh,
+  mdiLinkVariant,
+  mdiTrayArrowDown,
+  mdiWeb,
+  mdiAccessPointNetwork,
+} from '@mdi/js'
+import ThemePicker from './ThemePicker.vue'
+import NetworkSettings from './NetworkSettings.vue'
 
 const { t } = useI18n()
-const settingStore = useSettingStore()
-
-const {
-  maxConnectionNumber,
-  iceServers,
-  autoDisplayImage,
-  directlyOpenLink,
-  autoDownload,
-  language,
-  soundNotification,
-  theme,
-} = storeToRefs(settingStore)
-
-const emit = defineEmits(['close'])
-const close = (): void => {
-  emit('close')
-}
-
-const saveAvailable = ref<boolean>(true)
-const saveText = ref<string>(t('settings.save'))
-
-const maxConnectionNumberTmp = ref<number | null>(null)
-const iceServersTmp = ref<string | null>(null)
-const autoDisplayImageTmp = ref<boolean | null>(null)
-const directlyOpenLinkTmp = ref<boolean | null>(null)
-const autoDownloadTmp = ref<boolean | null>(null)
-const languageTmp = ref<string | null>(null)
-const soundNotificationTmp = ref<boolean | null>(null)
-const themeTmp = ref<string | null>(null)
-
-onMounted((): void => {
-  maxConnectionNumberTmp.value = maxConnectionNumber.value
-  iceServersTmp.value = iceServers.value
-    .map((server: IceServer) => JSON.stringify(server))
-    .join('\n')
-
-  autoDisplayImageTmp.value = autoDisplayImage.value
-  directlyOpenLinkTmp.value = directlyOpenLink.value
-  autoDownloadTmp.value = autoDownload.value
-  languageTmp.value = language.value
-  soundNotificationTmp.value = soundNotification.value
-  themeTmp.value = theme.value
+const store = useSettingStore()
+const emit = defineEmits<{ close: [] }>()
+const dialog = ref<HTMLDialogElement>()
+const back = ref<HTMLButtonElement>()
+const networkButton = ref<HTMLButtonElement>()
+const viewport = ref<HTMLElement>()
+const network = ref(false)
+const invalid = ref(false)
+const draft = reactive({
+  theme: store.theme,
+  language: store.language,
+  autoDisplayImage: store.autoDisplayImage,
+  directlyOpenLink: store.directlyOpenLink,
+  autoDownload: store.autoDownload,
+  soundNotification: store.soundNotification,
+  maxConnectionNumber: store.maxConnectionNumber,
+  iceServers: store.iceServers.map(server => ({ ...server })),
 })
+const preferences = [
+  { key: 'autoDisplayImage', id: 'enable-img-display', icon: mdiImageOutline },
+  { key: 'directlyOpenLink', id: 'enable-open-link', icon: mdiLinkVariant },
+  { key: 'autoDownload', id: 'auto-download', icon: mdiTrayArrowDown },
+  { key: 'soundNotification', id: 'sound-notification', icon: mdiVolumeHigh },
+] as const
 
-function saveSettings(): void {
-  if (
-    maxConnectionNumberTmp.value !== null &&
-    maxConnectionNumber.value !== maxConnectionNumberTmp.value
-  ) {
-    maxConnectionNumber.value = maxConnectionNumberTmp.value
-  }
+function previewTheme(theme: string) {
+  applyTheme(theme === 'dark' || theme === 'light' ? theme : 'auto')
+}
+watch(() => draft.theme, previewTheme)
+onMounted(() => dialog.value?.showModal())
+onBeforeUnmount(() => previewTheme(store.theme))
 
-  let iceServersValue: IceServer[] = JSON.parse(
-    `[${iceServersTmp.value?.split('\n').join(',')}]`,
-  )
-  if (JSON.stringify(iceServers.value) !== JSON.stringify(iceServersValue)) {
-    iceServers.value = iceServersValue
-  }
-
-  if (
-    autoDisplayImageTmp.value !== null &&
-    autoDisplayImage.value !== autoDisplayImageTmp.value
-  ) {
-    autoDisplayImage.value = autoDisplayImageTmp.value
-  }
-
-  if (
-    directlyOpenLinkTmp.value !== null &&
-    directlyOpenLink.value !== directlyOpenLinkTmp.value
-  ) {
-    directlyOpenLink.value = directlyOpenLinkTmp.value
-  }
-
-  if (
-    autoDownloadTmp.value !== null &&
-    autoDownload.value !== autoDownloadTmp.value
-  ) {
-    autoDownload.value = autoDownloadTmp.value
-  }
-
-  if (languageTmp.value !== null && language.value !== languageTmp.value) {
-    language.value = languageTmp.value
-  }
-
-  if (
-    soundNotificationTmp.value !== null &&
-    soundNotification.value !== soundNotificationTmp.value
-  ) {
-    soundNotification.value = soundNotificationTmp.value
-  }
-
-  if (themeTmp.value !== null && theme.value !== themeTmp.value) {
-    theme.value = themeTmp.value
-  }
-
-  close()
+async function showNetwork(on: boolean) {
+  network.value = on
+  await nextTick()
+  viewport.value?.scrollTo(0, 0)
+  const button = on ? back : networkButton
+  button.value?.focus({ preventScroll: true })
 }
 
-const checkSettings = (): void => {
-  saveAvailable.value = false
-  saveText.value = t('settings.checking')
-
-  if (
-    maxConnectionNumberTmp.value !== null &&
-    maxConnectionNumberTmp.value < 1
-  ) {
-    maxConnectionNumberTmp.value = 1
+function save() {
+  if (invalid.value) return
+  const { iceServers, ...otherSettings } = draft
+  store.$patch(otherSettings)
+  // Only change ICE configuration when the edited list actually differs.
+  if (JSON.stringify(iceServers) !== JSON.stringify(store.iceServers)) {
+    store.iceServers = iceServers.map(server => ({ ...server }))
   }
-
-  let iceServersValue: IceServer[]
-  try {
-    iceServersValue = JSON.parse(
-      `[${iceServersTmp.value?.split('\n').join(',')}]`,
-    )
-  } catch {
-    saveAvailable.value = false
-    saveText.value = t('settings.iceServersFormatIncorrect')
-    return
-  }
-
-  if (iceServersValue.length === 0) {
-    saveAvailable.value = false
-    saveText.value = t('settings.iceServersCannotBeEmpty')
-    return
-  }
-
-  for (let server of iceServersValue) {
-    if (!validServer(server)) {
-      saveAvailable.value = false
-      saveText.value = t('settings.iceServersMustHaveUrls')
-      return
-    }
-  }
-
-  saveAvailable.value = true
-  saveText.value = t('settings.save')
+  dialog.value?.close()
 }
 </script>
-
 <template>
-  <div class="overlay blur" @click.self="close">
-    <div class="settings-cluster shadow">
-      <h2>
-        <SvgIcon type="mdi" :path="mdiCog" size="2rem" class="mdi" />{{
-          t('settings.title')
-        }}
-      </h2>
-      <div class="setting-item">
-        <label for="language">{{ t('settings.language') }}</label>
-        <select id="language" class="blur shadow" v-model="languageTmp">
-          <option
-            v-for="lang in supportedLanguages"
-            :key="lang.code"
-            :value="lang.code"
+  <dialog
+    ref="dialog"
+    aria-labelledby="settings-title"
+    @click.self="dialog?.close()"
+    @close="emit('close')"
+  >
+    <div class="sheet">
+      <div class="top">
+        <button
+          v-if="network"
+          ref="back"
+          class="icon back"
+          :aria-label="t('settings.back')"
+          @click="showNetwork(false)"
+        >
+          <SvgIcon type="mdi" :path="mdiArrowLeft" size="1.375rem" />
+        </button>
+        <h2 id="settings-title">
+          {{ t(network ? 'settings.network' : 'settings.title') }}
+        </h2>
+        <button
+          class="icon close"
+          :aria-label="t('transfer.close')"
+          @click="dialog?.close()"
+        >
+          <SvgIcon type="mdi" :path="mdiClose" size="1.375rem" />
+        </button>
+      </div>
+      <div ref="viewport" class="viewport">
+        <div v-show="!network">
+          <ThemePicker v-model="draft.theme" />
+          <div class="row language">
+            <label for="language"
+              ><SvgIcon type="mdi" :path="mdiWeb" size="1.25rem" />{{
+                t('settings.language')
+              }}</label
+            >
+            <div class="select-wrap">
+              <select id="language" v-model="draft.language">
+                <option
+                  v-for="lang in supportedLanguages"
+                  :key="lang.code"
+                  :value="lang.code"
+                >
+                  {{ lang.name }}
+                </option>
+              </select>
+              <SvgIcon type="mdi" :path="mdiChevronDown" size="1.125rem" />
+            </div>
+          </div>
+          <h3>{{ t('settings.preferences') }}</h3>
+          <label
+            class="row option"
+            v-for="{ key, id, icon } in preferences"
+            :key="key"
           >
-            {{ lang.name }}
-          </option>
-        </select>
-        <label for="theme">{{ t('settings.theme') }}</label>
-        <select id="theme" class="blur shadow" v-model="themeTmp">
-          <option
-            v-for="themeOption in supportedThemes"
-            :key="themeOption.code"
-            :value="themeOption.code"
+            <SvgIcon type="mdi" :path="icon" size="1.25rem" />
+            <span>{{ t('settings.' + key) }}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              :id="id"
+              v-model="draft[key]"
+            />
+          </label>
+          <button
+            class="row network"
+            ref="networkButton"
+            @click="showNetwork(true)"
           >
-            {{ t(`theme.${themeOption.code}`) }}
-          </option>
-        </select>
-        <label for="max-connection-number">{{
-          t('settings.maxConnectionNumber')
-        }}</label>
-        <div class="range-input">
-          <input
-            type="range"
-            id="max-connection-number"
-            class="blur shadow"
-            v-model.number="maxConnectionNumberTmp"
-            @input="checkSettings"
-            min="1"
-            max="16"
-            step="1"
-          />
-          <div class="range-input-label">
-            <span>1</span><span>4</span><span>8</span><span>12</span
-            ><span>16</span>
+            <SvgIcon type="mdi" :path="mdiAccessPointNetwork" size="1.25rem" />
+            <span>{{ t('settings.network') }}</span>
+            <SvgIcon type="mdi" :path="mdiChevronRight" size="1.25rem" />
+          </button>
+          <div class="error" v-if="invalid" role="alert">
+            {{ t('settings.invalidServer') }}
           </div>
         </div>
-        <label for="ice-servers">{{ t('settings.iceServers') }}</label>
-        <textarea
-          id="ice-servers"
-          class="blur shadow"
-          v-model="iceServersTmp"
-          spellcheck="false"
-          @input="checkSettings"
-        ></textarea>
-        <label for="enable-img-display" class="label-for-switch">{{
-          t('settings.autoDisplayImage')
-        }}</label>
-        <label class="switch-input blur shadow">
-          <input
-            class="blur shadow"
-            type="checkbox"
-            id="enable-img-display"
-            v-model="autoDisplayImageTmp"
-          />
-          <span class="blur shadow"></span>
-        </label>
-        <label for="enable-open-link" class="label-for-switch">{{
-          t('settings.directlyOpenLink')
-        }}</label>
-        <label class="switch-input blur shadow">
-          <input
-            class="blur shadow"
-            type="checkbox"
-            id="enable-open-link"
-            v-model="directlyOpenLinkTmp"
-          />
-          <span class="blur shadow"></span>
-        </label>
-        <label for="auto-download" class="label-for-switch">{{
-          t('settings.autoDownload')
-        }}</label>
-        <label class="switch-input blur shadow">
-          <input
-            class="blur shadow"
-            type="checkbox"
-            id="auto-download"
-            v-model="autoDownloadTmp"
-          />
-          <span class="blur shadow"></span>
-        </label>
-        <label for="sound-notification" class="label-for-switch">{{
-          t('settings.soundNotification')
-        }}</label>
-        <label class="switch-input blur shadow">
-          <input
-            class="blur shadow"
-            type="checkbox"
-            id="sound-notification"
-            v-model="soundNotificationTmp"
-          />
-          <span class="blur shadow"></span>
-        </label>
+        <NetworkSettings
+          v-show="network"
+          v-model:servers="draft.iceServers"
+          v-model:limit="draft.maxConnectionNumber"
+          @invalid="invalid = $event"
+        />
       </div>
-      <div class="setting-button">
-        <button @click="close" class="cancel-button">
+      <div class="buttons">
+        <button class="cancel-button" @click="dialog?.close()">
           {{ t('settings.cancel') }}
         </button>
-        <button
-          @click="saveSettings()"
-          class="save-button"
-          :class="{ error: !saveAvailable }"
-          :disabled="!saveAvailable"
-        >
-          {{ saveText }}
+        <button class="save-button" :disabled="invalid" @click="save">
+          {{ t('settings.save') }}
         </button>
       </div>
     </div>
-  </div>
+  </dialog>
 </template>
-
-<style scoped lang="scss">
-.overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  z-index: 1000;
+<style scoped>
+dialog {
+  --inset: 2rem;
+  color: var(--ink);
+  width: min(35rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  background: var(--surface);
+  border: 0;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  box-shadow:
+    0 16px 88px #03183435,
+    0 2px 8px #03183410;
 }
-
-.settings-cluster {
+dialog::backdrop {
+  background: rgb(11 27 50 / 40%);
+  backdrop-filter: blur(5px);
+}
+.sheet {
   display: flex;
   flex-direction: column;
-  gap: 0;
-
-  min-width: min(60rem, 90vw);
-  max-height: 90vh;
-  overflow: hidden;
-
-  border-radius: var(--border-radius);
-
-  background-color: var(--light-color);
-  background-image: radial-gradient(
-    var(--primary-light-color) 1px,
-    transparent 1px
-  );
-  background-size: 20px 20px;
-
-  z-index: 1002;
-
+  max-height: calc(100dvh - 3rem);
+}
+.top,
+.buttons,
+.row,
+.language label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.top,
+.buttons {
+  padding: 1.125rem var(--inset);
+  flex: none;
+}
+.top {
+  padding-block: 1.25rem 0.875rem;
+}
+h2 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.icon {
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--small-border-radius);
+  color: var(--muted);
+}
+.icon:hover {
+  color: var(--ink);
+  background: var(--subtle);
+}
+.close {
+  margin: 0 -0.75rem 0 auto;
+}
+.back {
+  margin-left: -0.75rem;
+}
+.viewport {
+  padding: 0.25rem var(--inset) 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scroll-padding-block: 0.75rem;
+}
+.row {
+  font-size: 0.9375rem;
+  min-height: 3.125rem;
+  width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.row svg {
+  color: var(--muted);
+}
+.row span {
+  flex: 1;
+}
+.language {
+  justify-content: space-between;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.select-wrap {
+  position: relative;
+  max-width: 62%;
+}
+select {
+  cursor: pointer;
+  display: block;
+  appearance: none;
+  background: var(--surface);
+  min-height: 2.5rem;
+  border-radius: var(--small-border-radius);
+  border: 1px solid var(--line);
+  padding: 0.375rem 2.375rem 0.375rem 0.875rem;
+  width: 10rem;
+  max-width: 100%;
+}
+select:hover {
+  border-color: var(--muted);
+}
+.select-wrap svg {
+  position: absolute;
+  pointer-events: none;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 0.625rem;
+}
+h3 {
+  font-weight: 600;
+  font-size: 1rem;
+  margin: 1.25rem 0 0.375rem;
+}
+.option {
+  cursor: pointer;
+}
+.option:hover svg,
+.network:hover,
+.network:hover svg {
+  color: var(--brand);
+}
+input[role='switch'] {
+  appearance: none;
+  flex: none;
+  width: 2.625rem;
+  height: 1.5rem;
+  border: none;
+  margin: 0;
+  background: color-mix(in srgb, var(--muted) 40%, var(--surface));
+  padding: 3px;
+  cursor: pointer;
+  border-radius: 1rem;
+  transition: background-color 0.15s;
+}
+input[role='switch']::before {
+  content: '';
+  display: block;
+  height: 100%;
+  aspect-ratio: 1;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px #0b25402e;
+  transition: transform 0.18s;
+}
+input[role='switch']:checked {
+  background: var(--button);
+}
+input[role='switch']:checked::before {
+  transform: translateX(1.125rem);
+}
+.network {
+  margin-top: 0.75rem;
+  min-height: 4rem;
+  border-top: 1px solid var(--line);
+}
+.error {
+  color: var(--error-color);
+  font-size: 0.875rem;
+  margin-bottom: 0.75rem;
+}
+.buttons {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+  gap: 0.625rem;
+}
+.buttons button {
+  min-height: 2.75rem;
+  min-width: 6rem;
+  border-radius: var(--small-border-radius);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  padding: 0.5rem 1rem;
+}
+.cancel-button {
+  background: var(--subtle);
+}
+.cancel-button:hover {
+  background: var(--track);
+}
+.save-button {
+  color: white;
+  background: var(--button);
+}
+.save-button:hover {
+  background: var(--button-hover);
+}
+.save-button:disabled {
+  color: var(--muted);
+  background: var(--track);
+}
+@media (max-width: 580px) {
+  dialog {
+    --inset: 1.25rem;
+    width: 100%;
+    margin: auto 0 0;
+    border-radius: 1.25rem 1.25rem 0 0;
+  }
+  .sheet {
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+  }
+  .top {
+    padding-block: 0.875rem 0.75rem;
+  }
+  .buttons {
+    padding-block: 0.875rem max(0.875rem, env(safe-area-inset-bottom));
+  }
+  .buttons button {
+    min-width: 0;
+    flex: 1;
+  }
   h2 {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 0.5rem;
-
-    color: var(--light-color);
-    background-color: var(--primary-color);
-
-    width: 100%;
-    padding: 1rem;
-    margin: 0;
-
-    border-radius: var(--border-radius) var(--border-radius) 0 0;
-
-    font-size: 2rem;
-    font-weight: 700;
+    font-size: clamp(1rem, 5vw, 1.25rem);
   }
-
-  .setting-item {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 1.5rem;
-    align-items: center;
-
-    width: 100%;
-    padding: 2rem 1.5rem;
-    overflow-y: auto;
-    overflow-x: hidden;
-
-    label {
-      font-size: 1.2rem;
-      font-weight: 700;
-
-      text-align: right;
-      align-self: start;
-      padding-top: 0.4rem;
-
-      &.label-for-switch {
-        padding-top: 0;
-        align-self: center;
-      }
-    }
-
-    .switch-input {
-      position: relative;
-      display: inline-block;
-      width: 4rem;
-      height: 2rem;
-
-      input {
-        opacity: 0;
-        width: 0;
-        height: 0;
-      }
-
-      span {
-        position: absolute;
-        cursor: pointer;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        border-radius: var(--border-radius);
-        background-color: var(--secondary-color);
-        transition: all 0.1s ease-in-out;
-
-        &:before {
-          position: absolute;
-          content: '';
-          height: 1.5rem;
-          width: 1.5rem;
-          left: 0.25rem;
-          bottom: 0.25rem;
-          border-radius: var(--small-border-radius);
-          background-color: var(--light-color);
-          transition: all 0.1s ease-in-out;
-        }
-      }
-
-      input:checked + span {
-        background-color: var(--success-color);
-
-        &:before {
-          transform: translateX(calc(4rem - 2 * 0.25rem - 1.5rem));
-        }
-      }
-    }
-
-    .range-input {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 0.2rem;
-
-      input[type='range'] {
-        width: 100%;
-        -webkit-appearance: none;
-        appearance: none;
-        margin: 0;
-        outline: 0;
-        background-color: transparent;
-        border-radius: var(--border-radius);
-        cursor: pointer;
-
-        &::-webkit-slider-runnable-track {
-          height: 1.5rem;
-          background-color: var(--light-blur-color);
-          border-radius: var(--border-radius);
-        }
-
-        &::-moz-range-track {
-          height: 1.5rem;
-          background-color: var(--light-blur-color);
-          outline: none;
-          border-radius: var(--border-radius);
-        }
-
-        &::-webkit-slider-container {
-          width: 100%;
-          height: 1.5rem;
-          overflow: hidden;
-          background-color: transparent;
-          border-radius: var(--border-radius);
-        }
-
-        &::-moz-range-progress {
-          width: 100%;
-          height: 1.5rem;
-          overflow: hidden;
-          background-color: transparent;
-          border-radius: var(--border-radius);
-        }
-
-        &::-webkit-slider-thumb {
-          -webkit-appearance: none;
-          appearance: none;
-
-          width: 0rem;
-          height: 1.5rem;
-
-          border-image: linear-gradient(
-              var(--primary-color),
-              var(--primary-color)
-            )
-            0 fill / 8 20 8 0 / 0 0 0 2000px;
-        }
-
-        &::-moz-range-thumb {
-          width: 0rem;
-          height: 1.5rem;
-
-          border-image: linear-gradient(
-              var(--primary-color),
-              var(--primary-color)
-            )
-            0 fill / 8 20 8 0 / 0 0 0 2000px;
-        }
-
-        &:focus {
-          outline: none;
-        }
-      }
-
-      .range-input-label {
-        display: flex;
-        justify-content: space-between;
-
-        width: calc(100% + 1rem);
-
-        font-size: 1rem;
-        font-weight: 700;
-
-        span {
-          width: 1rem;
-          text-align: center;
-          font-family: var(--code-font-family);
-          font-size: 1rem;
-          color: var(--secondary-color);
-        }
-      }
-    }
-
-    textarea {
-      width: 100%;
-      padding: 0.5rem;
-      border: none;
-      border-radius: var(--border-radius);
-      min-height: 16rem;
-
-      color: var(--dark-color);
-      background-color: var(--light-blur-color);
-
-      font-size: 1.2rem;
-      font-family: var(--code-font-family);
-      word-break: keep-all;
-      line-break: keep-all;
-
-      resize: none;
-
-      transition: all 0.1s ease-in-out;
-
-      &:focus {
-        border: none;
-        outline: 2px solid var(--primary-color);
-      }
-    }
-
-    select {
-      appearance: base-select;
-
-      width: 100%;
-      padding: 0.5rem;
-      border: none;
-      border-radius: var(--border-radius);
-
-      color: var(--dark-color);
-      background-color: var(--light-blur-color);
-
-      font-size: 1.2rem;
-      font-family: inherit;
-
-      cursor: pointer;
-
-      transition: all 0.1s ease-in-out;
-
-      &:focus {
-        border: none;
-        outline: 2px solid var(--primary-color);
-      }
-
-      &::picker(select) {
-        appearance: base-select;
-
-        color: var(--dark-color);
-        background-color: var(--light-color);
-
-        border-color: var(--primary-color);
-        border-radius: var(--border-radius);
-      }
-
-      option {
-        padding: 0.5rem 1rem;
-
-        &::checkmark {
-          display: none;
-        }
-      }
-    }
+  select {
+    width: 9rem;
+    font-size: 1rem;
   }
-
-  .setting-button {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-
-    width: 100%;
-
-    border-radius: 0 0 var(--border-radius) var(--border-radius);
-
-    button {
-      width: 100%;
-      padding: 1rem;
-      border: none;
-
-      font-size: 1.2rem;
-
-      cursor: pointer;
-
-      transition: all 0.1s ease-in-out;
-
-      &.cancel-button {
-        background-color: var(--primary-light-color);
-        color: var(--primary-color);
-
-        border-radius: 0 0 0 var(--border-radius);
-
-        @media (hover: hover) {
-          &:hover {
-            background-color: var(--primary-color);
-            color: var(--light-color);
-          }
-        }
-      }
-
-      &.save-button {
-        background-color: var(--success-color);
-        color: var(--light-color);
-
-        border-radius: 0 0 var(--border-radius) 0;
-
-        font-weight: 700;
-
-        @media (hover: hover) {
-          &:hover {
-            background-color: var(--success-dark-color);
-          }
-        }
-
-        &.error {
-          background-color: var(--secondary-light-color);
-          color: var(--secondary-color);
-
-          cursor: not-allowed;
-
-          @media (hover: hover) {
-            &:hover {
-              background-color: var(--secondary-light-color);
-            }
-          }
-        }
-      }
-    }
+  .language {
+    padding: 1rem 0;
+  }
+  .row {
+    min-height: 3rem;
+  }
+  .network {
+    min-height: 3.75rem;
+  }
+  h3 {
+    margin-top: 1rem;
   }
 }
-
-@media (max-width: 1024px) {
-  .settings-cluster {
-    .setting-item {
-      grid-template-columns: 1fr;
-      gap: 0.5rem;
-
-      label {
-        text-align: left;
-      }
-    }
-
-    .setting-button {
-      grid-template-columns: 1fr;
-
-      button {
-        &.cancel-button {
-          border-radius: 0;
-        }
-
-        &.save-button {
-          border-radius: 0 0 var(--border-radius) var(--border-radius);
-        }
-      }
-    }
+@media (prefers-reduced-motion: reduce) {
+  input[role='switch'],
+  input[role='switch']::before {
+    transition: none;
   }
 }
 </style>

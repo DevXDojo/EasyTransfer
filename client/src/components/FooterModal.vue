@@ -1,82 +1,59 @@
 <script setup lang="ts">
-import SvgIcon from '@jamescoyle/vue-icon'
-import { mdiInformation, mdiCommentQuote, mdiGithub } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
-
 const { t } = useI18n()
 </script>
 
 <template>
   <footer>
-    <p>{{ t('footer.copyright') }}</p>
-    <p>
+    <span>{{ t('footer.copyright') }}</span>
+    <nav>
       <a href="https://github.com/DevXDojo/EasyTransfer/blob/main/README.md">
-        <SvgIcon type="mdi" :path="mdiInformation" size="1.2rem" />{{
-          t('footer.about')
-        }}
+        {{ t('footer.about') }}
       </a>
-      |
       <a href="https://github.com/DevXDojo/EasyTransfer/issues/new/choose">
-        <SvgIcon type="mdi" :path="mdiCommentQuote" size="1.2rem" />{{
-          t('footer.feedback')
-        }}
+        {{ t('footer.feedback') }}
       </a>
-      |
-      <a href="https://github.com/DevXDojo/EasyTransfer">
-        <SvgIcon type="mdi" :path="mdiGithub" size="1.2rem" />{{
-          t('footer.github')
-        }}
-      </a>
-    </p>
+    </nav>
   </footer>
 </template>
 
-<style scoped lang="scss">
-footer {
+<style scoped>
+footer,
+nav {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
 
-  padding: 1rem;
+footer {
+  width: var(--page-width);
+  padding: 1.5rem 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
 
-  p {
-    display: flex;
-    flex-direction: row;
-    justify-content: center;
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--brand);
+  text-decoration: underline;
+}
+
+@media (max-width: 680px) {
+  footer {
+    flex-direction: column-reverse;
     align-items: center;
-    gap: 0.5rem;
-
-    margin: 0;
-    padding: 0;
-
-    font-size: 0.82rem;
-    line-height: 1.2rem;
+    gap: 1rem;
     text-align: center;
+    font-size: 0.8125rem;
+  }
 
-    color: var(--secondary-color);
-
-    a {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.1rem;
-
-      color: var(--primary-color);
-
-      text-decoration: none;
-
-      transition: all 0.1s ease-in-out;
-
-      @media (hover: hover) {
-        &:hover {
-          color: var(--primary-dark-color);
-
-          text-decoration: underline;
-        }
-      }
-    }
+  nav {
+    justify-content: center;
   }
 }
 </style>

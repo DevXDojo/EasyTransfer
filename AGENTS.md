@@ -297,7 +297,7 @@ export const useMyStore = defineStore('myStore', () => {
 | ------ | ---------- |
 | Add UI component | `/client/src/components/` |
 | Modify connection logic | `/client/src/stores/` or `/client/src/utils/` |
-| Add server event handler | `/server/src/server.ts` |
+| Add server event handler | `/server/src/signaling.ts` |
 | Update configuration | `/client/src/config/` |
 | Add type definitions | `/client/src/types/` or component file |
 | Modify styles | Component `<style>` section or `/client/src/assets/` |
@@ -308,15 +308,9 @@ export const useMyStore = defineStore('myStore', () => {
 
 The project uses **Vitest** for comprehensive unit testing:
 
-- **Client Tests (157 tests)**:
-  - FileChunkManager (28 tests): file slicing, chunk management, merging, validation
-  - msgType utilities (33 tests): link detection, file type identification
-  - FileProtocol (24 tests): message parsing, encoding/decoding, round-trip validation
-  - RetryManager (28 tests): timeout handling, retry logic, state management
-  - ThemeManager (17 tests): theme application, color validation, accessibility
-  - WebRTC Connection Workflow (27 tests): connection lifecycle, signaling, data channels
-
-- **Server Tests (13 tests)**: ID generation, character validation, collision prevention
+- **Client** covers file framing, verified streaming and resume, transfer queues, retry, theming, WebRTC and message types.
+- **Server** covers ID generation, registration, pairing, channel limits, discovery and temporary TURN credentials.
+- **Playwright** runs local browser transfers against the compiled server. See CONTRIBUTING.md for configuration and preview screenshots.
 
 ### Running Tests
 
@@ -382,7 +376,7 @@ npm run test:ui         # Run tests with interactive UI
 
 ### Server Debugging
 
-- Use `nodemon` for auto-restart during development
+- Use `npm run dev` to watch TypeScript sources with tsx
 - Check server logs for Socket.io connections
 - Use Node.js debugger for complex issues
 - Monitor connection count and cleanup
@@ -401,7 +395,7 @@ npm run test:ui         # Run tests with interactive UI
 The project uses GitHub Actions for:
 
 - **Lint and Format Check** (`check.yml`): Runs on PRs and main branch
-- **Pre-build** (`pre-build.yml`): Validates builds
+- **Verify** (`check.yml`) runs type checks, tests, builds and browser transfers before deployment
 - **Deploy** (`deploy.yml`): Deploys to production
 
 ### Pre-commit Checklist for AI Agents

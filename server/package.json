@@ -1,13 +1,13 @@
 {
   "name": "file-transfer-server",
-  "version": "3.7.0",
+  "version": "4.0.0",
   "description": "Server for file transfer",
   "main": "dist/src/server.js",
   "type": "module",
   "scripts": {
     "build": "tsc",
     "start": "node dist/src/server.js",
-    "dev": "tsc && nodemon dist/src/server.js",
+    "dev": "tsx watch src/server.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
@@ -34,9 +34,9 @@
     "@typescript-eslint/parser": "^8.67.0",
     "@vitest/ui": "^5.1.2",
     "eslint": "^10.16.0",
-    "nodemon": "^3.1.14",
     "prettier": "^3.10.1",
     "socket.io-client": "^4.8.4",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.0.5"
   }

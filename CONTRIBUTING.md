@@ -173,3 +173,7 @@ Thank you for contributing to EasyTransfer! 🚀
 Use Node 22 and run `npm ci`, `npm run lint:check`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` in both packages. Deployment waits for these checks.
 
 After building the server, run `npm run test:e2e` in client with `PW_CHANNEL=chrome` or install Chromium via `npx playwright install chromium`. Tests use loopback ports 3019 and 5179.
+
+The browser tests use separate contexts. They compare downloaded bytes after reconnecting and use the browser’s private file system in place of the native file picker when checking the 128 MiB threshold. The server development command watches TypeScript sources with tsx.
+
+For populated Chinese desktop and mobile screenshots, set `PW_PREVIEW` to an output directory and run `npm run test:e2e -- preview.spec.ts`. The fixture slows file reads so the screenshots include active, paused and completed transfers. It uses generated data, the repository cover image and a local signaling server. Set `PW_DARK=1` for dark mode.

@@ -51,3 +51,53 @@ it('rejects indexes that would wrap in the original wire format', () => {
     FileProtocol.encodeFileChunk('a', 65536, new ArrayBuffer(1)),
   ).toThrow(RangeError)
 })
+
+it('keeps active tasks before newer completed items in the shared history', async () => {
+  const conn = useConnectStore()
+  const pc = {} as RTCPeerConnection
+  conn.peerConnection = pc
+  const store = useTransferStore()
+  const input = {
+    readyState: 'open',
+    protocol: 'et/4',
+    label: 'fileTransfer0',
+    send: vi.fn(),
+  } as unknown as RTCDataChannel
+  const output = {
+    readyState: 'open',
+    bufferedAmount: 0,
+    send: vi.fn(),
+  } as unknown as RTCDataChannel
+  pc.ondatachannel?.({ channel: input } as RTCDataChannelEvent)
+  conn.sendChannels = [output]
+  const sending = store.sendFiles([new File(['x'], 'older')])
+  input.onmessage?.(
+    new MessageEvent('message', {
+      data: JSON.stringify({
+        kind: 'meta',
+        type: 'TRANSFER_TYPE_TEXT',
+        id: 'reply',
+        name: 'later',
+        size: 5,
+      }),
+    }),
+  )
+  const order = () =>
+    store.transferItems.map(({ item, outgoing }) => [item.name, outgoing])
+  expect(order()).toEqual([
+    ['older', true],
+    ['later', false],
+  ])
+  const first = store.transferItems
+  first[0].item.progress = 1
+  expect(store.transferItems).toBe(first)
+  store.cancel(first[0].item, true)
+  await sending
+  expect(order()).toEqual([
+    ['later', false],
+    ['older', true],
+  ])
+  store.clear()
+  expect(store.transferItems).toHaveLength(0)
+  store.$dispose()
+})

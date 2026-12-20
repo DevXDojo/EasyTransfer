@@ -2,9 +2,9 @@
 import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { useConnectStore } from '@/stores/connect'
 import { useTransferStore } from '@/stores/transfer'
-import UploadPhoto from './UploadPhoto.vue'
+import UploadPhoto from '@/components/UploadPhoto.vue'
 import SvgIcon from '@jamescoyle/vue-icon'
-import { mdiCloudUploadOutline, mdiFolderOutline } from '@mdi/js'
+import { mdiPlus, mdiFolderOutline } from '@mdi/js'
 import { useI18n } from 'vue-i18n'
 const { t } = useI18n(),
   conn = useConnectStore(),
@@ -24,6 +24,7 @@ function change(e: Event) {
 }
 function paste(e: ClipboardEvent) {
   if (
+    !document.querySelector('dialog[open]') &&
     e.clipboardData?.files.length &&
     conn.isConnectSuccess &&
     Array.from(e.clipboardData.files).every(f => f.type.startsWith('image/'))
@@ -36,8 +37,13 @@ onMounted(() => window.addEventListener('paste', paste))
 onBeforeUnmount(() => window.removeEventListener('paste', paste))
 </script>
 <template>
-  <section class="panel composer">
-    <h3>{{ t('transfer.files') }}</h3>
+  <div
+    id="dropzone"
+    :class="{ over: over && conn.isConnectSuccess }"
+    @dragover.prevent="over = true"
+    @dragleave="over = false"
+    @drop.prevent="submit($event.dataTransfer?.files ?? null)"
+  >
     <input
       type="file"
       id="fileInput"
@@ -53,59 +59,78 @@ onBeforeUnmount(() => window.removeEventListener('paste', paste))
       hidden
       webkitdirectory
       multiple
+      :disabled="!conn.isConnectSuccess"
       @change="change"
     />
     <button
-      id="dropzone"
-      class="drop"
-      :class="{ over }"
       :disabled="!conn.isConnectSuccess"
       @click="input?.click()"
-      @dragover.prevent="over = true"
-      @dragleave="over = false"
-      @drop.prevent="submit($event.dataTransfer?.files ?? null)"
+      class="pick"
+      :aria-label="t('transfer.choose')"
+      :title="t('transfer.drop')"
     >
-      <SvgIcon type="mdi" :path="mdiCloudUploadOutline" size="2.2rem" />
-      {{ t('transfer.drop') }}
+      <span class="choose">
+        <SvgIcon type="mdi" :path="mdiPlus" size="1.375rem" />
+        {{ t('transfer.choose') }}
+      </span>
     </button>
-    <div class="row">
-      <button
-        class="tool"
-        :disabled="!conn.isConnectSuccess"
-        @click="folder?.click()"
-      >
-        <SvgIcon type="mdi" :path="mdiFolderOutline" size="1.15rem" />{{
-          t('transfer.folder')
-        }}</button
-      ><UploadPhoto />
-    </div>
-  </section>
+    <button
+      class="source folder"
+      :disabled="!conn.isConnectSuccess"
+      @click="folder?.click()"
+      :aria-label="t('transfer.folder')"
+      :title="t('transfer.folder')"
+    >
+      <SvgIcon type="mdi" :path="mdiFolderOutline" size="1.375rem" />
+      <span>{{ t('transfer.folder') }}</span>
+    </button>
+    <UploadPhoto />
+  </div>
 </template>
+
 <style scoped>
-.drop {
-  flex: 1;
+#dropzone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3rem 3rem;
+  gap: 0.5rem;
+  border-radius: var(--small-border-radius);
+}
+.pick,
+#dropzone :deep(.source) {
+  border-radius: var(--small-border-radius);
+  min-height: 3rem;
+}
+.pick {
+  background: var(--button);
+  font-weight: 600;
+  color: #fff;
+  padding: 0.5rem;
+}
+.choose {
   display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.375rem;
   align-items: center;
   justify-content: center;
-  border-radius: 0.8rem;
-  border: 1.5px dashed var(--brand);
+}
+.pick:hover {
+  background: var(--button-hover);
+}
+#dropzone :deep(.source) {
   color: var(--brand);
-  background: var(--wash);
-  min-height: 8rem;
-  font-size: 0.96rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
 }
-.drop.over,
-.drop:enabled:hover {
-  background: var(--primary-light-color);
+#dropzone :deep(.source span) {
+  display: none;
 }
-.drop:disabled {
-  color: var(--muted);
-  border-color: var(--line);
-  opacity: 1;
+#dropzone :deep(.source:hover) {
+  border-color: var(--brand);
 }
-.drop svg {
-  color: var(--brand);
+.over {
+  outline: 2px dashed var(--brand);
+  outline-offset: 4px;
+}
+.over :deep(button) {
+  pointer-events: none;
 }
 </style>
