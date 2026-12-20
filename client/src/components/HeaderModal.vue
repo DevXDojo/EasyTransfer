@@ -16,7 +16,7 @@ const toggleSettings = (): void => {
   <header>
     <div class="header-cluster">
       <div class="logo-cluster">
-        <img src="/favicon.png" alt="EasyTransfer Logo" />
+        <img src="/favicon-small.svg" alt="" />EasyTransfer
       </div>
       <div class="link-cluster">
         <button class="link-item shadow" @click="toggleSettings">
@@ -40,175 +40,55 @@ const toggleSettings = (): void => {
   <SettingsModal v-if="showSettings" @close="toggleSettings" />
 </template>
 
-<style scoped lang="scss">
+<style scoped>
 header {
-  display: grid;
-  place-items: center;
-
-  position: sticky;
-  top: 0;
   width: 100%;
-  z-index: 1000;
-  margin-bottom: 1rem;
-
-  background-color: var(--primary-color);
-  color: var(--light-color);
-
-  font-family: var(--normal-font-family);
-
-  transition: all 0.3s ease-in-out;
-
-  .header-cluster {
-    width: calc(min(100%, 125rem));
-    padding: 1rem 1rem;
-
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-
-    transition: all 0.3s ease-in-out;
-  }
-
-  .logo-cluster {
-    display: flex;
-    align-items: center;
-
-    transition: all 0.3s ease-in-out;
-
-    img {
-      height: 3rem;
-    }
-  }
-
-  .link-cluster {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.8rem;
-
-    transition: all 0.3s ease-in-out;
-
-    @media (max-width: 425px) {
-      gap: 0.4rem;
-    }
-  }
-
-  .link-item {
-    border: none;
-    outline: none;
-    background: none;
-
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-
-    padding: 0.5rem 1rem;
-
-    color: var(--primary-color);
-    background-color: var(--primary-light-color);
-
-    border-radius: var(--border-radius);
-
-    text-decoration: none;
-    line-height: 1rem;
-
-    cursor: pointer;
-
-    transition:
-      padding 0.3s ease-in-out,
-      color 0.1s ease-in-out,
-      background-color 0.1s ease-in-out;
-
-    &.github {
-      color: var(--dark-color);
-      background-color: var(--gold-color);
-    }
-
-    .mdi {
-      font-size: 1.5rem;
-      line-height: 1.5rem;
-    }
-
-    .text {
-      font-family: var(--normal-font-family);
-      font-size: 1rem;
-    }
-
-    @media (hover: hover) {
-      &:hover {
-        color: var(--primary-light-color);
-        background-color: var(--primary-semi-dark-color);
-
-        &.github {
-          color: var(--dark-color);
-          background-color: var(--gold-light-color);
-        }
-      }
-    }
-
-    @media (max-width: 768px) {
-      padding: 0.5rem;
-
-      .text {
-        display: none;
-      }
-    }
-  }
-
-  &.blur.shadow {
-    --blur-effect: blur(10px);
-
-    background-color: var(--light-blur-color);
-
-    .header-cluster {
-      padding: 0.5rem 1rem;
-
-      .logo-cluster {
-        gap: 0.3rem;
-
-        svg {
-          fill: var(--primary-color);
-          width: 2.5rem;
-          height: 2.5rem;
-        }
-
-        .logo-text {
-          * {
-            color: var(--primary-color);
-          }
-
-          h1 {
-            font-size: 1.5rem;
-            line-height: 1.5rem;
-          }
-
-          span {
-            font-size: 0.8rem;
-          }
-
-          p {
-            font-size: 0.8rem;
-          }
-        }
-      }
-    }
-
-    .link-cluster {
-      gap: 0.6rem;
-
-      @media (max-width: 425px) {
-        gap: 0.3rem;
-      }
-    }
-
-    .link-item {
-      padding: 0.3rem 0.8rem;
-
-      @media (max-width: 768px) {
-        padding: 0.3rem;
-      }
-    }
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.header-cluster,
+.logo-cluster,
+.link-cluster,
+.link-item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+.header-cluster {
+  max-width: 71rem;
+  margin: auto;
+  padding: 1.1rem 1.5rem;
+  justify-content: space-between;
+}
+.logo-cluster {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+img {
+  height: 2rem;
+}
+.link-item {
+  box-shadow: none;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  padding: 0.5rem;
+}
+.link-item:hover {
+  color: var(--primary-color);
+}
+@media (max-width: 640px) {
+  .link-item span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
   }
 }
 </style>

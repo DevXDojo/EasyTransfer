@@ -63,7 +63,7 @@ export function applyTheme(theme: 'light' | 'dark' | 'auto'): void {
     colors = prefersDark ? darkThemeColors : lightThemeColors
   }
 
-  // Apply theme colors
+  root.dataset.theme = colors === darkThemeColors ? 'dark' : 'light'
   Object.entries(colors).forEach(([property, value]) => {
     root.style.setProperty(property, value)
   })

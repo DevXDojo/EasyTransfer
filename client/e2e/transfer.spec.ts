@@ -9,6 +9,10 @@ test('two browser contexts exchange text and a multi-chunk file', async ({
   await Promise.all([a.goto('/'), b.goto('/')])
   const code = b.locator('.clientId-cluster')
   await expect(code).toHaveText(/^[A-Z0-9]{4}\s*$/)
+  if (process.env.PW_SHOTS)
+    await a.screenshot({ path: 'test-results/desktop.png', fullPage: true })
+  await a.getByRole('button', { name: 'Pair by QR' }).click()
+  await expect(a.locator('.qrbox img')).toHaveAttribute('src', /^data:image/)
   await a.locator('#targetIdInput').fill((await code.innerText()).trim())
   await a.locator('#connectButton').click()
   await expect(a.locator('#textInput')).toBeEnabled({ timeout: 15000 })
@@ -31,4 +35,18 @@ test('two browser contexts exchange text and a multi-chunk file', async ({
   ).toBeTruthy()
   await expect(b.locator('.upload-item.file.success')).toHaveCount(1)
   await Promise.all([a.close(), b.close()])
+})
+
+test('small screens support dark mode without horizontal overflow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.goto('/')
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  if (process.env.PW_SHOTS)
+    await page.screenshot({ path: 'test-results/mobile.png', fullPage: true })
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360)
 })

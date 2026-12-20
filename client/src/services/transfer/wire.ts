@@ -9,7 +9,8 @@ export interface Header {
   size: number
   type: TransferType
 }
-export type Signal = 'ready' | 'ack' | 'probe' | 'failed'
+export type Signal =
+  'ready' | 'ack' | 'probe' | 'failed' | 'pause' | 'resume' | 'cancel'
 export type Control = ({ kind: 'meta' } & Header) | { kind: Signal; id: string }
 export function validHeader(h: Partial<Header>): h is Header {
   if (
@@ -43,6 +44,9 @@ export function parseControl(data: string): Control | undefined {
   if (value.kind === 'meta' && validHeader(value))
     return { ...value, kind: 'meta' }
   if (
+    value.kind === 'pause' ||
+    value.kind === 'resume' ||
+    value.kind === 'cancel' ||
     value.kind === 'ready' ||
     value.kind === 'ack' ||
     value.kind === 'probe' ||
