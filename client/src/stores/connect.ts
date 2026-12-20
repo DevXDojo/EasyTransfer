@@ -21,6 +21,7 @@ export const useConnectStore = defineStore('connect', () => {
   const isConnectSuccess: Ref<boolean> = ref(false)
   const sendChannels: Ref<RTCDataChannel[]> = ref([])
   const maxBufferedAmount = TRANSFER_CONFIG.maxBufferedAmount
+  const channelLimit = ref(maxConnectionNumber.value)
   const maxRetransmits = 10
   const isConnecting = ref(false)
 
@@ -88,7 +89,10 @@ export const useConnectStore = defineStore('connect', () => {
       'offer',
       (sdp: RTCSessionDescriptionInit, id: string, number: number) => {
         targetId.value = id
-        maxConnectionNumber.value = number
+        channelLimit.value = Math.min(
+          maxConnectionNumber.value,
+          Math.max(1, Math.trunc(number) || 1),
+        )
 
         isConnecting.value = true
 
@@ -120,7 +124,7 @@ export const useConnectStore = defineStore('connect', () => {
             addIceCandidate()
           })
       } else {
-        console.error(`[ERROR] Received answer from unexpected id: ${id}`)
+        console.error('[ERROR] Received answer from unexpected id')
       }
     })
 
@@ -155,8 +159,10 @@ export const useConnectStore = defineStore('connect', () => {
         channel.bufferedAmountLowThreshold = maxBufferedAmount
 
         channel.onopen = () => {
-          isConnecting.value = false
-          isConnectSuccess.value = true
+          if (getSendChannelState() === 'open') {
+            isConnecting.value = false
+            isConnectSuccess.value = true
+          }
         }
 
         channel.onerror = error => {
@@ -180,7 +186,10 @@ export const useConnectStore = defineStore('connect', () => {
       return channel.readyState
     })
 
-    if (sendChannelState.every(state => state === 'open')) {
+    if (
+      sendChannelState.length &&
+      sendChannelState.every(state => state === 'open')
+    ) {
       return 'open'
     } else {
       return 'pending'
@@ -217,6 +226,7 @@ export const useConnectStore = defineStore('connect', () => {
     clientId,
     targetId,
     sendChannels,
+    channelLimit,
     maxBufferedAmount,
     isConnecting,
     initializeConnection,

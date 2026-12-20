@@ -13,6 +13,8 @@ EasyTransfer is a free, anonymous, encrypted, and easy-to-use E2EE file transfer
 
 It is built using webRTC and Vue.js.
 
+Empty files are skipped. The legacy protocol supports files up to 4080 MiB.
+
 ## How to use
 
 1. Visit [EasyTransfer](https://file.ch3nyang.top/) on the two devices where you need to transfer files.

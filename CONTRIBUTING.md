@@ -167,3 +167,7 @@ We welcome various types of contributions:
 - Show empathy towards other contributors
 
 Thank you for contributing to EasyTransfer! 🚀
+
+## Verification
+
+Use Node 22 and run `npm ci`, `npm run lint:check`, `npm run format:check`, `npm run typecheck`, `npm test` and `npm run build` in both packages. Deployment waits for these checks.

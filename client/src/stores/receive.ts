@@ -78,24 +78,20 @@ export const useReceiveStore = defineStore('receive', () => {
     }
 
     peerConnection.value.ondatachannel = (event: RTCDataChannelEvent) => {
-      initReceiveBuffer()
+      if (!retryManager) {
+        initReceiveBuffer()
 
-      receiveChannel = event.channel
-
-      // Initialize retry manager
-      retryManager = new RetryManager(activeFiles, sendRetryRequest)
-      retryManager.startTimeoutCheck()
-
-      receiveChannel.onopen = () => {
-        console.log(`[INFO] Receive channel opened`)
+        // Initialize retry manager
+        retryManager = new RetryManager(activeFiles, sendRetryRequest)
+        retryManager.startTimeoutCheck()
       }
+      receiveChannel = event.channel
 
       receiveChannel.onerror = (error: Event) => {
         console.error(`[ERR] Receive channel error: ${error}`)
       }
 
       receiveChannel.onclose = () => {
-        console.log(`[INFO] Receive channel closed`)
         if (retryManager) {
           retryManager.destroy()
         }
@@ -141,9 +137,6 @@ export const useReceiveStore = defineStore('receive', () => {
   function handleRetryRequest(data: string) {
     const retryData = FileProtocol.parseRetryData(data)
     if (retryData) {
-      console.log(
-        `[INFO] Received retry request for file: ${retryData.fileName}`,
-      )
       // This is temporarily only logged, the actual resend logic should be implemented on the sender side
     }
   }
@@ -182,10 +175,6 @@ export const useReceiveStore = defineStore('receive', () => {
       const name = pendingMeta.names.shift()!
       const size = pendingMeta.sizes.shift()!
       const fileId = pendingMeta.ids.shift()!
-
-      console.log(
-        `[INFO] ===New file to receive: ${type} | ${name} | ${size} | ID: ${fileId}===`,
-      )
 
       // Add to display list
       addDownloadFileItem('javascript:void(0)', name, size, 0, type)
@@ -226,14 +215,11 @@ export const useReceiveStore = defineStore('receive', () => {
     const currentFile = activeFiles.get(chunkData.fileId)
 
     if (!currentFile) {
-      console.error(`[ERR] Cannot find file state for ID: ${chunkData.fileId}`)
+      console.error('Transfer unavailable')
       return
     }
 
     if (currentFile.isComplete) {
-      console.warn(
-        `[WARN] Received chunk for already completed file: ${currentFile.name}`,
-      )
       return
     }
 
@@ -241,10 +227,6 @@ export const useReceiveStore = defineStore('receive', () => {
     if (retryManager) {
       retryManager.updateFileActivity(currentFile)
     }
-
-    console.log(
-      `[INFO] ===Receiving chunk ${chunkData.chunkIndex} for file ${currentFile.name} (ID: ${chunkData.fileId})===`,
-    )
 
     // Add chunk data (avoid duplicate progress calculation)
     if (!currentFile.receivedChunks[chunkData.chunkIndex]) {
@@ -287,15 +269,11 @@ export const useReceiveStore = defineStore('receive', () => {
         updateFileUrl(currentFile.arrayIndex, fileUrl)
         updateFileSuccess(currentFile.arrayIndex, true)
 
-        console.log(`[INFO] File ${currentFile.name} received successfully`)
-
         // Play notification sound when file is received
         playNotificationSound()
       } else if (retryManager) {
         // Although size matches but chunks are missing, request retry
-        console.warn(
-          `[WARN] File ${currentFile.name} size matches but chunks are missing`,
-        )
+
         retryManager.requestMissingChunks(currentFile)
       }
     }

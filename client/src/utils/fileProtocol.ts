@@ -71,7 +71,14 @@ export class FileProtocol {
     fileId: string,
     chunkIndex: number,
     chunkData: ArrayBuffer,
-  ): Uint8Array {
+  ): Uint8Array<ArrayBuffer> {
+    if (
+      !Number.isInteger(chunkIndex) ||
+      chunkIndex < 0 ||
+      chunkIndex > 0xffff
+    ) {
+      throw new RangeError('Invalid legacy chunk index')
+    }
     const fileIdBytes = new TextEncoder().encode(fileId)
 
     // File ID length (2 bytes)
@@ -103,7 +110,10 @@ export class FileProtocol {
   /**
    * Encodes a metadata message
    */
-  static encodeMetaMessage(type: string, value: string): Uint8Array {
+  static encodeMetaMessage(
+    type: string,
+    value: string,
+  ): Uint8Array<ArrayBuffer> {
     const message = TRANSFER_CONFIG.metaPrefix + type + value
     return new TextEncoder().encode(message)
   }

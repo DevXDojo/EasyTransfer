@@ -1,6 +1,6 @@
 {
   "name": "file-transfer-server",
-  "version": "3.4.3",
+  "version": "3.4.4",
   "description": "Server for file transfer",
   "main": "dist/src/server.js",
   "type": "module",
@@ -12,7 +12,10 @@
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "lint": "eslint . --fix",
-    "format": "prettier --write src/ tests/"
+    "format": "prettier --write src/ tests/",
+    "lint:check": "eslint .",
+    "format:check": "prettier --check src/ tests/",
+    "typecheck": "tsc --noEmit --project tsconfig.lint.json"
   },
   "keywords": [
     "file",

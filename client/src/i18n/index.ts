@@ -29,7 +29,6 @@ export const i18n = createI18n({
 })
 
 export function setLocale(locale: string) {
-  if (i18n.global.availableLocales.includes(locale)) {
-    i18n.global.locale.value = locale
-  }
+  const match = i18n.global.availableLocales.find(code => code === locale)
+  if (match) i18n.global.locale.value = match
 }
