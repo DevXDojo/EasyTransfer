@@ -51,7 +51,7 @@ footer {
     margin: 0;
     padding: 0;
 
-    font-size: 1.2rem;
+    font-size: 0.82rem;
     line-height: 1.2rem;
     text-align: center;
 

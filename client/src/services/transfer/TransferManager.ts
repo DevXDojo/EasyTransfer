@@ -20,9 +20,12 @@ export type State =
   | 'receiving'
   | 'complete'
   | 'failed'
+  | 'paused'
+  | 'cancelled'
   | 'unconfirmed'
 export interface Item extends Header, Omit<ItemDisplayProps, 'type'> {
   state: State
+  speed: number
   error?: string
 }
 interface Task {
@@ -48,6 +51,7 @@ function display({ id, name, size, type }: Header, state: State): Item {
     progress: 0,
     url: '',
     success: false,
+    speed: 0,
   })
 }
 function task(item: Item, channel: RTCDataChannel, modern: boolean): Task {
@@ -68,6 +72,10 @@ function progress(job: Task, count: number) {
   job.attempts = 0
   job.bytes += count
   if (job.last - job.updated >= 80 || job.bytes === job.item.size) {
+    if (job.updated && job.last > job.updated)
+      job.item.speed = Math.round(
+        ((job.bytes - job.item.progress) * 1000) / (job.last - job.updated),
+      )
     job.item.progress = job.bytes
     job.updated = job.last
   }
@@ -80,6 +88,7 @@ function signal(channel: RTCDataChannel, packet: Control) {
 export class TransferManager {
   readonly sent = reactive<Item[]>([])
   readonly received = reactive<Item[]>([])
+  private sources = new Map<string, File>()
   private outgoing = new Map<string, Task>()
   private incoming = new Map<string, Task>()
   private queue = new TransferQueue()
@@ -104,7 +113,14 @@ export class TransferManager {
         if (typeof e.data === 'string') {
           const msg = parseControl(e.data)
           if (msg?.kind === 'meta') this.start(msg, channel, true)
-          else if (msg?.kind === 'probe') {
+          else if (msg?.kind === 'cancel') this.stop(this.incoming, msg.id)
+          else if (msg?.kind === 'pause' || msg?.kind === 'resume') {
+            const job = this.incoming.get(msg.id)
+            if (job) {
+              job.item.state = msg.kind === 'pause' ? 'paused' : 'receiving'
+              job.last = Date.now()
+            }
+          } else if (msg?.kind === 'probe') {
             const item = this.received.find(i => i.id === msg.id)
             if (item?.success) signal(channel, { kind: 'ack', id: msg.id })
             else if (!this.incoming.has(msg.id))
@@ -208,7 +224,7 @@ export class TransferManager {
       const h: Header = {
         id: newId(),
         type: file ? FILE : TEXT,
-        name: file?.name ?? text ?? '',
+        name: file?.webkitRelativePath || file?.name || text || '',
         size: file?.size ?? text?.length ?? 0,
       }
       const item = display(h, 'queued')
@@ -274,6 +290,10 @@ export class TransferManager {
       .arrayBuffer()
     const frame = Wire.encodeFileChunk(job.item.id, index, data)
     while (this.outgoing.has(job.item.id)) {
+      if (job.item.state === 'paused') {
+        await new Promise(resolve => window.setTimeout(resolve, 100))
+        continue
+      }
       const channels = this.channels()
       const channel = chooseChannel(channels, !job.modern)
       if (channel) {
@@ -291,6 +311,7 @@ export class TransferManager {
         const msg = parseControl(data)
         const job = msg && this.outgoing.get(msg.id)
         if (!job || !msg || !job.modern) return
+        if (msg.kind === 'cancel') this.stop(this.outgoing, msg.id)
         if (msg.kind === 'ready') job.ready = true
         if (msg.kind === 'failed') this.fail(this.outgoing, msg.id, 'peer')
         if (
@@ -336,7 +357,11 @@ export class TransferManager {
   tick(now = Date.now()) {
     for (const jobs of [this.outgoing, this.incoming]) {
       for (const [id, job] of jobs) {
-        if (job.item.state === 'queued' || now - job.last < cfg.timeoutMs)
+        if (
+          job.item.state === 'paused' ||
+          job.item.state === 'queued' ||
+          now - job.last < cfg.timeoutMs
+        )
           continue
         if (
           job.attempts++ >= cfg.maxRetries ||
@@ -377,7 +402,40 @@ export class TransferManager {
     jobs.delete(id)
     job.item.state = 'failed'
     job.item.error = reason
+    if (job.file) this.sources.set(id, job.file)
     job.chunks = []
+  }
+  pause(item: Item) {
+    const job = this.outgoing.get(item.id)
+    if (!job || !['paused', 'sending'].includes(item.state)) return
+    const paused = item.state === 'paused'
+    job.last = Date.now()
+    job.updated = 0
+    item.state = paused ? 'sending' : 'paused'
+    if (job.modern)
+      signal(job.channel, { kind: paused ? 'resume' : 'pause', id: item.id })
+  }
+  private stop(jobs: Map<string, Task>, id: string) {
+    const job = jobs.get(id)
+    if (!job) return
+    jobs.delete(id)
+    job.chunks = []
+    job.item.state = 'cancelled'
+  }
+  cancel(item: Item, outgoing: boolean) {
+    const jobs = outgoing ? this.outgoing : this.incoming
+    const job = jobs.get(item.id)
+    this.stop(jobs, item.id)
+    if (job?.modern) signal(job.channel, { kind: 'cancel', id: item.id })
+  }
+  retry(item: Item) {
+    if (item.state !== 'failed' || this.channels()[0]?.readyState !== 'open')
+      return
+    const file = this.sources.get(item.id)
+    if (item.type === FILE && !file) return
+    this.sources.delete(item.id)
+    this.sent.splice(this.sent.indexOf(item), 1)
+    return file ? this.send([file]) : this.send([], item.name)
   }
   disconnect() {
     for (const jobs of [this.outgoing, this.incoming])
@@ -392,6 +450,7 @@ export class TransferManager {
     for (const items of [this.sent, this.received])
       for (const item of [...items]) {
         if (this.outgoing.has(item.id) || this.incoming.has(item.id)) continue
+        this.sources.delete(item.id)
         if (item.url) URL.revokeObjectURL(item.url)
         items.splice(items.indexOf(item), 1)
       }

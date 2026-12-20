@@ -1,0 +1,15 @@
+{
+  "name": "EasyTransfer",
+  "short_name": "EasyTransfer",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f1f5fb",
+  "theme_color": "#1654b8",
+  "icons": [
+    {
+      "src": "/favicon-small.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

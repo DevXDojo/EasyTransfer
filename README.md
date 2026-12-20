@@ -17,6 +17,8 @@ The legacy protocol supports files up to 4080 MiB.
 
 Updated peers acknowledge complete transfers and support empty files. Transfers to older peers remain unconfirmed.
 
+Scan the QR code to fill in a peer code and confirm the connection. Choose folders, paste images, pause, cancel or retry. Folder entries download individually.
+
 ## How to use
 
 1. Visit [EasyTransfer](https://file.ch3nyang.top/) on the two devices where you need to transfer files.

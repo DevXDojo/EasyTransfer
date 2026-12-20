@@ -41,6 +41,6 @@ export default [
   },
   {
     name: 'app/files-to-ignore',
-    ignores: ['**/dist/**', '**/dist-ssr/**', '**/coverage/**'],
+    ignores: ['public/sw.js','**/dist/**', '**/dist-ssr/**', '**/coverage/**'],
   },
 ]

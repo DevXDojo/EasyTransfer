@@ -1,368 +1,259 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue'
-import { storeToRefs } from 'pinia'
+import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useConnectStore } from '@/stores/connect'
-import { useSettingStore } from '@/stores/setting'
-import { checkTurnServer } from '@/utils/connectionTest'
+import { useClipboard } from '@/utils/clipboard'
+import { useI18n } from 'vue-i18n'
 import SvgIcon from '@jamescoyle/vue-icon'
 import {
-  mdiCheckBold,
   mdiContentCopy,
-  mdiDotsHorizontal,
-  mdiConnection,
+  mdiCheckBold,
+  mdiQrcode,
+  mdiArrowRight,
+  mdiLanConnect,
 } from '@mdi/js'
-import { useI18n } from 'vue-i18n'
-
+const conn = useConnectStore()
+conn.initializeConnection()
 const { t } = useI18n()
-const connectStore = useConnectStore()
-connectStore.initializeConnection()
-
-const settingStore = useSettingStore()
-
-const { isConnectSuccess, registered, clientId, targetId, isConnecting } =
-  storeToRefs(connectStore)
-
-const { iceServers } = storeToRefs(settingStore)
-
-const enableConnect = ref<boolean>(false)
-const copied = ref<boolean>(false)
-
-const buttonStatus = computed(() => ({
-  disabled:
-    (!enableConnect.value && !isConnectSuccess.value) || !registered.value,
-  ready: enableConnect.value && !isConnectSuccess.value && registered.value,
-  success: !enableConnect.value && isConnectSuccess.value && registered.value,
-}))
-
-const isTurnServerAvailable = ref<boolean>(false)
-
-watch(targetId, (newVal: string) => {
-  if (newVal !== newVal.toUpperCase()) {
-    targetId.value = newVal.toUpperCase()
+const { copy, copied, failed } = useClipboard()
+const qr = ref(''),
+  route = ref(''),
+  rtt = ref(0)
+const valid = /^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{4}$/
+async function toggleQR() {
+  if (qr.value) {
+    qr.value = ''
+    return
   }
-  validateInput(newVal)
-})
-
-watch(isConnectSuccess, (newValue: boolean) => {
-  if (newValue) {
-    enableConnect.value = false
+  const { toDataURL } = await import('qrcode')
+  qr.value = await toDataURL(
+    window.location.origin +
+      window.location.pathname +
+      '#peer=' +
+      conn.clientId,
+    { width: 240, margin: 3 },
+  )
+}
+watch(
+  () => conn.clientId,
+  () => {
+    qr.value = ''
+  },
+)
+async function stats() {
+  const pc = conn.peerConnection
+  if (!conn.isConnectSuccess || !pc) {
+    route.value = ''
+    return
   }
-})
-
-function validateInput(value: string) {
-  enableConnect.value = value.length === 4
-  isConnectSuccess.value = false
+  const report = await pc.getStats()
+  report.forEach(entry => {
+    if (
+      entry.type !== 'candidate-pair' ||
+      entry.state !== 'succeeded' ||
+      !entry.nominated
+    )
+      return
+    const relay = [entry.localCandidateId, entry.remoteCandidateId].some(
+      id => report.get(id)?.candidateType === 'relay',
+    )
+    route.value = relay ? 'relay' : 'direct'
+    rtt.value = Math.round((entry.currentRoundTripTime || 0) * 1000)
+  })
 }
-
-function copyId() {
-  if (registered.value) {
-    navigator.clipboard.writeText(clientId.value)
-    copied.value = true
-    setTimeout(() => {
-      copied.value = false
-    }, 1000)
+const timer = window.setInterval(() => {
+  void stats().catch(() => {
+    route.value = ''
+  })
+}, 2000)
+onBeforeUnmount(() => window.clearInterval(timer))
+onMounted(() => {
+  void conn.registerClient()
+  const peer = new URLSearchParams(window.location.hash.slice(1)).get('peer')
+  if (peer && valid.test(peer)) {
+    conn.targetId = peer
+    window.history.replaceState(null, '', window.location.pathname)
   }
-}
-
-function connectTarget() {
-  targetId.value = targetId.value.toUpperCase()
-  connectStore.connectTarget()
-}
-
-onMounted(async () => {
-  await connectStore.registerClient()
-
-  isTurnServerAvailable.value = await checkTurnServer(iceServers.value)
 })
 </script>
-
 <template>
-  <div class="id-cluster">
-    <div
-      class="clientId-cluster"
-      @click="copyId"
-      :class="clientId === t('operation.loading') ? 'disabled' : 'ready'"
-    >
-      {{ clientId }}
-      <div class="cover blur">
-        <SvgIcon type="mdi" :path="mdiCheckBold" size="4rem" v-if="copied" />
-        <SvgIcon type="mdi" :path="mdiContentCopy" size="4rem" v-else />
+  <section class="pair">
+    <div class="local">
+      <div class="label">{{ t('transfer.yourCode') }}</div>
+      <div class="row">
+        <button
+          class="clientId-cluster"
+          :disabled="!conn.registered"
+          :aria-label="t('transfer.copy')"
+          @click="copy(conn.clientId)"
+        >
+          {{ conn.registered ? conn.clientId : '····'
+          }}<SvgIcon
+            type="mdi"
+            :path="copied ? mdiCheckBold : mdiContentCopy"
+            size="1.3rem"
+          />
+        </button>
+        <button
+          class="qr"
+          :disabled="!conn.registered"
+          @click="toggleQR"
+          :aria-label="t('transfer.qr')"
+          :aria-expanded="!!qr"
+        >
+          <SvgIcon type="mdi" :path="mdiQrcode" size="1.6rem" />
+        </button>
+      </div>
+      <small v-if="failed">{{ t('transfer.copyError') }}</small>
+      <small v-if="!conn.registered">{{ t('transfer.offline') }}</small>
+      <div v-if="qr" class="qrbox">
+        <img :src="qr" :alt="t('transfer.qr')" />
       </div>
     </div>
-    <div class="targetId-cluster shadow" :class="buttonStatus">
-      <span class="input-hint shadow">{{ t('operation.enterPeerCode') }}</span>
-      <input
-        type="text"
-        id="targetIdInput"
-        class="targetId-input blur"
-        :placeholder="t('operation.code').toLowerCase()"
-        maxlength="4"
-        v-model="targetId"
-      />
-      <button
-        id="connectButton"
-        class="connect-button"
-        :disabled="!enableConnect || !registered"
-        @click="connectTarget"
-        :aria-label="t('operation.connect')"
-      >
-        <SvgIcon
-          type="mdi"
-          :path="mdiDotsHorizontal"
-          size="3rem"
-          class="mdi"
-          v-if="isConnecting"
-        />
-        <SvgIcon
-          type="mdi"
-          :path="mdiConnection"
-          size="3rem"
-          class="mdi"
-          v-else
-        />
-      </button>
+    <div class="remote">
+      <template v-if="conn.isConnectSuccess">
+        <div class="row">
+          <SvgIcon type="mdi" :path="mdiLanConnect" size="1.3rem" />{{
+            t('transfer.ready')
+          }}
+          · {{ conn.targetId }}
+        </div>
+        <div class="row">
+          <span v-if="route">{{ t('transfer.' + route) }} · {{ rtt }} ms</span
+          ><button class="tool" @click="conn.disconnect">
+            {{ t('transfer.disconnect') }}
+          </button>
+        </div>
+      </template>
+      <form v-else @submit.prevent="conn.connectTarget">
+        <label class="label" for="targetIdInput">{{
+          t('operation.enterPeerCode')
+        }}</label>
+        <div class="row">
+          <input
+            id="targetIdInput"
+            :value="conn.targetId"
+            :placeholder="t('operation.code')"
+            :disabled="conn.isConnecting"
+            autocomplete="off"
+            maxlength="4"
+            @input="
+              conn.targetId = ($event.target as HTMLInputElement).value
+                .toUpperCase()
+                .trim()
+            "
+          />
+          <button
+            id="connectButton"
+            :disabled="
+              conn.isConnecting ||
+              !conn.registered ||
+              !valid.test(conn.targetId) ||
+              conn.clientId === conn.targetId
+            "
+          >
+            {{ conn.isConnecting ? '…' : t('operation.connect')
+            }}<SvgIcon type="mdi" :path="mdiArrowRight" size="1.2rem" />
+          </button>
+        </div>
+      </form>
     </div>
-    <div class="isTurnServerAvailable">
-      <span
-        class="dot"
-        :class="{ green: isTurnServerAvailable, red: !isTurnServerAvailable }"
-      ></span>
-      <span class="notice">{{
-        isTurnServerAvailable
-          ? t('operation.turnServerAvailable')
-          : t('operation.turnServerNotAvailable')
-      }}</span>
-    </div>
-  </div>
+  </section>
 </template>
-
-<style scoped lang="scss">
-.id-cluster {
-  display: flex;
-  flex-direction: column;
+<style scoped>
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   align-items: center;
-  gap: 1rem;
-
-  font-family: var(--code-font-family);
-
+  gap: 2rem;
+  border-radius: 1.35rem;
+  color: white;
+  background:
+    radial-gradient(
+      circle at 22% 145%,
+      #3278df 0 21%,
+      transparent 21.1% 25%,
+      #ffffff0a 25.1% 31%,
+      transparent 31.1%
+    ),
+    linear-gradient(118deg, #1654b8, #163579);
+  padding: 2rem 2.3rem;
+  margin-bottom: 1.25rem;
+  box-shadow: 0 12px 32px #153c851a;
+}
+.label {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: #e1ecff;
+  margin-bottom: 0.65rem;
+}
+button,
+input {
+  border: 0;
+  border-radius: 0.75rem;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.clientId-cluster {
+  font: 700 3.3rem/1.1 var(--code-font-family);
+  letter-spacing: 0.12em;
+  padding: 0;
+  background: none;
+  gap: 1.2rem;
+}
+.qr {
+  background: #ffffff22;
+  padding: 0.55rem;
+}
+.qrbox img {
+  margin-top: 1rem;
+  border-radius: 0.8rem;
+  width: 12rem;
+}
+.remote {
+  min-width: 0;
+}
+.remote .row + .row {
+  margin-top: 1rem;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  background: #ffffff16;
+  border: 1px solid #ffffff60;
+  font: 600 1.65rem var(--code-font-family);
+  text-align: center;
+  letter-spacing: 0.2em;
+  width: 8rem;
+  min-height: 3.55rem;
+}
+input::placeholder {
+  color: #d0def8;
+}
+#connectButton {
+  padding: 0.8rem 1.2rem;
+  background: white;
+  color: #174493;
+  min-height: 3.55rem;
+  font-weight: 700;
+}
+#connectButton:disabled {
+  opacity: 0.7;
+}
+@media (max-width: 720px) {
+  .pair {
+    grid-template-columns: 1fr;
+    gap: 1.4rem;
+    padding: 1.4rem;
+  }
   .clientId-cluster {
-    position: relative;
-
-    font-size: 6rem;
-    line-height: 6rem;
-    font-weight: 900;
-    text-align: center;
-
-    transition: all 0.1s ease-in-out;
-
-    .cover {
-      display: grid;
-      place-content: center;
-
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-
-      color: var(--primary-color);
-      background-color: transparent;
-      opacity: 0;
-
-      font-size: 4rem;
-
-      cursor: pointer;
-
-      transition: all 0.1s ease-in-out;
-    }
-
-    &.ready {
-      color: var(--primary-color);
-    }
-
-    &.disabled {
-      color: var(--secondary-color);
-
-      cursor: not-allowed;
-    }
-
-    @media (hover: hover) {
-      &:hover .cover {
-        opacity: 1;
-      }
-
-      &.ready:hover {
-        color: var(--primary-light-color);
-      }
-
-      &.disabled:hover {
-        color: var(--secondary-color);
-
-        .cover {
-          opacity: 0;
-
-          cursor: not-allowed;
-        }
-      }
-    }
+    font-size: 2.7rem;
   }
-
-  .targetId-cluster {
-    display: flex;
-    justify-content: center;
-
-    position: relative;
-
-    border-radius: var(--border-radius);
-
-    transition: all 0.1s ease-in-out;
-
-    .input-hint {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      transform: translateY(80%);
-
-      background-color: var(--primary-light-color);
-      color: var(--primary-color);
-      opacity: 0;
-
-      text-align: center;
-
-      padding: 0.2rem 0.5rem;
-      border-radius: var(--border-radius);
-      z-index: -1;
-
-      transition: all 0.1s ease-in-out;
-    }
-
-    &.disabled {
-      border-color: var(--secondary-color);
-
-      @media (hover: hover) {
-        &:hover .input-hint {
-          opacity: 1;
-          transform: translateY(110%);
-        }
-      }
-
-      .connect-button {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        background-color: var(--secondary-color);
-
-        cursor: not-allowed;
-      }
-    }
-
-    &.ready {
-      border-color: var(--primary-color);
-
-      .connect-button {
-        background-color: var(--primary-color);
-
-        transition: all 0.1s ease-in-out;
-
-        @media (hover: hover) {
-          &:hover {
-            background-color: var(--primary-dark-color);
-          }
-        }
-      }
-    }
-
-    &.success {
-      border-color: var(--success-color);
-
-      .targetId-input {
-        color: var(--success-color);
-      }
-
-      .connect-button {
-        background-color: var(--success-color);
-
-        cursor: not-allowed;
-      }
-    }
-
-    .targetId-input {
-      width: 12rem;
-      padding: 0.5rem;
-      border: none;
-      border-radius: var(--border-radius) 0 0 var(--border-radius);
-
-      font-family: var(--code-font-family);
-      font-size: 4rem;
-      font-weight: 700;
-      text-align: center;
-      text-transform: uppercase;
-
-      color: var(--dark-color);
-      background-color: var(--light-blur-color);
-
-      &::placeholder {
-        color: var(--secondary-color);
-      }
-
-      &:focus {
-        outline: none;
-      }
-    }
-
-    .connect-button {
-      padding: 0.5rem 1rem;
-      border: none;
-      border-radius: 0 var(--border-radius) var(--border-radius) 0;
-
-      font-family: var(--normal-font-family);
-      font-size: 1rem;
-      font-weight: 700;
-      text-transform: uppercase;
-
-      color: var(--light-color);
-
-      cursor: pointer;
-
-      .mdi {
-        margin: auto;
-
-        font-size: 3rem;
-        line-height: 3rem;
-      }
-    }
-  }
-
-  .isTurnServerAvailable {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-
-    margin-top: 2rem;
-
-    font-size: 1rem;
-    font-weight: 700;
-    text-transform: uppercase;
-
-    .dot {
-      width: 0.6rem;
-      height: 0.6rem;
-      border-radius: 50%;
-
-      &.green {
-        background-color: var(--success-color);
-      }
-
-      &.red {
-        background-color: var(--error-color);
-      }
-    }
-
-    .notice {
-      color: var(--dark-color);
-    }
+  #connectButton {
+    padding: 0.7rem;
   }
 }
 </style>

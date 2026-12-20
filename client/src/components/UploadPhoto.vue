@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { ref, Ref } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { ref, Ref, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useConnectStore } from '@/stores/connect'
 import { useTransferStore } from '@/stores/transfer'
 import SvgIcon from '@jamescoyle/vue-icon'
 import { mdiClose, mdiCamera, mdiSend, mdiCheckBold } from '@mdi/js'
 
+const { t } = useI18n()
+onBeforeUnmount(() => onCameraCloseClick())
 const connectStore = useConnectStore()
 const { isConnectSuccess } = storeToRefs(connectStore)
 const sendStore = useTransferStore()
@@ -20,6 +23,10 @@ const photo: Ref<HTMLCanvasElement | null> = ref(null)
 function onCameraClick(): void {
   if (!isConnectSuccess.value) return
 
+  if (!navigator.mediaDevices) {
+    alert(t('transfer.camera'))
+    return
+  }
   navigator.mediaDevices
     .getUserMedia({
       audio: false,
@@ -39,7 +46,7 @@ function onCameraClick(): void {
       console.error(`[ERR] GetUserMedia error: ${error}`)
       showCamera.value = false
       showStream.value = false
-      alert('Please allow camera access to use this feature')
+      alert(t('transfer.camera'))
     })
 }
 
@@ -70,30 +77,19 @@ function onCameraCloseClick(): void {
   showStream.value = false
 }
 
-async function processAndSendPhoto(): Promise<void> {
-  if (photo.value) {
-    photo.value.toBlob(async function (blob: Blob | null) {
-      if (blob) {
-        const timestamp = new Date().getTime()
-        const file = new File([blob], `image_${timestamp}.png`, {
-          type: 'image/png',
-        })
-        await sendStore.sendFiles([file])
-      }
-    }, 'image/png')
-  }
-}
-
-async function onCameraSendClick(): Promise<void> {
-  if (!isConnectSuccess.value) return
-
-  await processAndSendPhoto()
-
+async function onCameraSendClick() {
+  if (!photo.value || !isConnectSuccess.value || photoSent.value) return
+  const canvas = photo.value
+  const blob = await new Promise<Blob | null>(resolve =>
+    canvas.toBlob(resolve, 'image/png'),
+  )
+  if (!blob) return
   photoSent.value = true
-  setTimeout(() => {
-    photoSent.value = false
-    onCameraCloseClick()
-  }, 1000)
+  void sendStore.sendFiles([
+    new File([blob], 'image_' + Date.now() + '.png', { type: 'image/png' }),
+  ])
+  onCameraCloseClick()
+  photoSent.value = false
 }
 </script>
 
@@ -138,15 +134,16 @@ async function onCameraSendClick(): Promise<void> {
       </button>
     </div>
   </div>
-  <div
+  <button
+    class="tool"
     id="camera"
-    class="upload-photo-cluster"
-    :class="{ disabled: !isConnectSuccess, active: isConnectSuccess }"
+    :disabled="!isConnectSuccess"
     @click="onCameraClick"
   >
-    <SvgIcon type="mdi" :path="mdiCamera" size="3rem" class="mdi" />
-    <p class="upload-photo-title">Photo</p>
-  </div>
+    <SvgIcon type="mdi" :path="mdiCamera" size="1.15rem" />{{
+      t('upload.photo')
+    }}
+  </button>
 </template>
 
 <style scoped lang="scss">
@@ -162,65 +159,6 @@ async function onCameraSendClick(): Promise<void> {
   align-items: center;
 
   z-index: 1000;
-}
-
-.upload-photo-cluster {
-  grid-column: 2 / 3;
-  grid-row: 1 / 2;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-
-  padding: 0.5rem 1rem !important;
-
-  border-color: var(--primary-light-color);
-  border-width: 2px;
-  border-radius: var(--border-radius);
-  border-style: solid;
-
-  background-color: var(--primary-light-color);
-  color: var(--primary-color);
-
-  cursor: pointer;
-
-  transition: all 0.1s ease-in-out;
-
-  &.disabled {
-    border-color: var(--secondary-light-color);
-
-    background-color: var(--secondary-light-color);
-    color: var(--secondary-color);
-
-    cursor: not-allowed;
-  }
-
-  @media (hover: hover) {
-    &:not(.disabled):hover {
-      border-color: var(--primary-color);
-
-      background-color: var(--primary-color);
-      color: var(--light-color);
-    }
-  }
-
-  .mdi {
-    font-size: 3rem;
-    font-weight: 700;
-    line-height: 3rem;
-  }
-
-  .upload-photo-title {
-    display: none;
-
-    margin: 0;
-
-    font-size: 1.5rem;
-    font-weight: 700;
-    line-height: 1.5rem;
-    text-align: center;
-  }
 }
 
 .camera-display-cluster {
@@ -346,17 +284,6 @@ async function onCameraSendClick(): Promise<void> {
       &.mdi-check-bold:hover {
         background-color: var(--success-color);
       }
-    }
-  }
-}
-
-@media (max-width: 768px) {
-  .upload-photo-cluster {
-    grid-column: 1 / 2;
-    grid-row: 2 / 3;
-
-    .upload-photo-title {
-      display: block;
     }
   }
 }

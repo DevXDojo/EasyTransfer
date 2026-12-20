@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { watch, onScopeDispose } from 'vue'
 import { useConnectStore } from './connect'
-import { TransferManager } from '@/services/transfer/TransferManager'
+import { TransferManager, type Item } from '@/services/transfer/TransferManager'
 import { playNotificationSound } from '@/utils/soundNotification'
 export const useTransferStore = defineStore('transfer', () => {
   const conn = useConnectStore()
@@ -31,6 +31,9 @@ export const useTransferStore = defineStore('transfer', () => {
     downloadFileItems: manager.received,
     sendFiles: (files: File[]) => manager.send(files),
     sendText: (text: string) => manager.send([], text),
+    pause: (item: Item) => manager.pause(item),
+    cancel: (item: Item, outgoing: boolean) => manager.cancel(item, outgoing),
+    retry: (item: Item) => manager.retry(item),
     clear: () => manager.clear(),
   }
 })

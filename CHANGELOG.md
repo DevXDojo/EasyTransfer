@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.6.0] - 2026-12-20
+
+### Added
+
+- Pair by QR code and see route, latency, speed, remaining time and transfer outcomes.
+- Pause, cancel, retry and clear transfers. Send folders and pasted images, install the app and enable sound alerts.
+- Refresh mobile and dark layouts, share item components and remove unused webpack tooling.
+
 ## [3.5.0] - 2026-12-20
 
 ### Changed
